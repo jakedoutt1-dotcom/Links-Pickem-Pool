@@ -56,6 +56,15 @@ export async function reserveSlots(db,email,games){const plan=await allowance(db
 }
 export async function releaseSlots(db,ids){for(const id of ids)await db.prepare('DELETE FROM links_pool_slots WHERE id=? AND pool_id IS NULL').bind(id).run()}
 export async function ownedPool(db,email,id){return db.prepare('SELECT p.id,p.name,p.code FROM pools p JOIN links_pool_owners o ON o.pool_id=p.id WHERE o.email=? AND p.id=?').bind(email,Number(id)).first()}
+// Delegation never writes or replaces the pool's original ownership record.
+export async function coadminPools(db,email){
+ const {ensureIdentity}=await import('./player-identity.js');await ensureIdentity(db);
+ return ((await db.prepare("SELECT p.id,p.name,p.code,m.player_name AS actingPlayer,COALESCE(o.email,c.value,'') AS ownerEmail FROM links_id_members m JOIN links_id_accounts a ON a.id=m.account_id JOIN pools p ON p.id=m.pool_id JOIN pool_players u ON u.pool_id=m.pool_id AND u.name=m.player_name JOIN pool_settings grant_access ON grant_access.pool_id=m.pool_id AND grant_access.key='coadmin_account:'||m.account_id AND grant_access.value='1' LEFT JOIN links_pool_owners o ON o.pool_id=p.id LEFT JOIN pool_settings c ON c.pool_id=p.id AND c.key='commissioner_email' LEFT JOIN newbuild_player_access x ON x.pool_id=m.pool_id AND x.player_name=m.player_name WHERE lower(a.email)=? AND m.role='admin' AND COALESCE(x.status,'active')<>'pending' ORDER BY p.name").bind(emailKey(email)).all()).results||[]).map(p=>({...p,ownerEmail:emailKey(p.ownerEmail),managementRole:'coadmin'}));
+}
+export async function manageablePool(db,email,id){
+ const owned=await ownedPool(db,email,id);if(owned)return {...owned,ownerEmail:email,managementRole:'owner'};
+ return (await coadminPools(db,email)).find(p=>Number(p.id)===Number(id))||null;
+}
 export async function retainedFreeSlot(db,email){
  const chosen=await db.prepare('SELECT s.id FROM links_pool_slots s JOIN links_account_preferences p ON p.free_slot_id=s.id WHERE p.email=? AND s.email=? AND s.active=1').bind(email,email).first();
  return chosen?.id||(await db.prepare('SELECT id FROM links_pool_slots WHERE email=? AND active=1 AND pool_id IS NOT NULL ORDER BY pool_id,game_type LIMIT 1').bind(email).first())?.id||null;

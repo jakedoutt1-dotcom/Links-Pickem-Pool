@@ -2,7 +2,7 @@ import {FREE_GAME_TESTING} from '../../lib/testing-access.js';
 import {referralPartner} from '../../lib/partners.js';
 import {poolGameKeys} from '../../lib/pool-games.js';
 import {recordAccountLogin} from '../../lib/login-activity.js';
-import {PLANS,GAMES,CREATABLE_GAMES,emailKey,digest,ensureAccounts,accountSession,importOwnedPools,allowance,reserveSlots,releaseSlots,ownedPool,retainedFreeSlot} from '../../lib/commissioner-account.js';
+import {PLANS,GAMES,CREATABLE_GAMES,emailKey,digest,ensureAccounts,accountSession,importOwnedPools,allowance,reserveSlots,releaseSlots,ownedPool,manageablePool,coadminPools,retainedFreeSlot} from '../../lib/commissioner-account.js';
 import {sendPoolEmail,poolEmail} from '../../lib/pool-email.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
@@ -19,14 +19,22 @@ async function snapshot(db,email){
  await importOwnedPools(db,email);const plan=await allowance(db,email);
  const expired=plan.plan==='free',freeSlot=expired?await retainedFreeSlot(db,email):null;
  const pools=(await db.prepare('SELECT p.id,p.code,p.name,s.id AS slot_id,s.game_type,s.active FROM links_pool_owners o JOIN pools p ON p.id=o.pool_id LEFT JOIN links_pool_slots s ON s.pool_id=p.id WHERE o.email=? ORDER BY p.id,s.game_type').bind(email).all()).results||[];
- const grouped=new Map();for(const r of pools){if(!grouped.has(r.id))grouped.set(r.id,{id:String(r.id),code:r.code,name:r.name,games:[]});if(r.game_type)grouped.get(r.id).games.push({key:r.game_type,name:GAMES[r.game_type]||r.game_type,active:!!r.active,readOnly:expired&&r.slot_id!==freeSlot,freeSlot:expired&&r.slot_id===freeSlot})}
+ const grouped=new Map();for(const r of pools){if(!grouped.has(r.id))grouped.set(r.id,{id:String(r.id),code:r.code,name:r.name,managementRole:'owner',games:[]});if(r.game_type)grouped.get(r.id).games.push({key:r.game_type,name:GAMES[r.game_type]||r.game_type,active:!!r.active,readOnly:expired&&r.slot_id!==freeSlot,freeSlot:expired&&r.slot_id===freeSlot})}
+ for(const p of await coadminPools(db,email)){
+  if(grouped.has(p.id))continue;
+  const ownerPlan=await allowance(db,p.ownerEmail),ownerExpired=ownerPlan.plan==='free',ownerFreeSlot=ownerExpired?await retainedFreeSlot(db,p.ownerEmail):null;
+  const slots=(await db.prepare('SELECT id,game_type,active FROM links_pool_slots WHERE pool_id=?').bind(p.id).all()).results||[];
+  const active=(await db.prepare('SELECT game_type,active FROM pool_active_games WHERE pool_id=?').bind(p.id).all()).results||[];
+  const games=new Map(slots.map(g=>[g.game_type,g]));for(const g of active)games.set(g.game_type,{...games.get(g.game_type),...g});
+  grouped.set(p.id,{id:String(p.id),code:p.code,name:p.name,managementRole:'coadmin',games:[...games.values()].map(g=>({key:g.game_type,name:GAMES[g.game_type]||g.game_type,active:!!g.active,readOnly:ownerExpired&&g.id!==ownerFreeSlot,freeSlot:ownerExpired&&g.id===ownerFreeSlot}))});
+ }
  const used=pools.filter(p=>p.active&&p.game_type).length;
  const purchases=(await db.prepare('SELECT id,plan,amount_cents,status,created_at,paid_at,expires_at FROM links_account_purchases WHERE email=? ORDER BY created_at DESC LIMIT 30').bind(email).all()).results||[];
  // Show historical receipts without treating test-mode pool_service flags as purchases.
  try{const old=(await db.prepare('SELECT purchase_token AS id,email,plan,amount_cents,status,created_at,paid_at FROM commissioner_service_purchases').all()).results||[];purchases.push(...old.filter(p=>emailKey(p.email)===email).map(p=>({...p,legacy:true})))}catch(e){if(!/no such table/i.test(String(e)))throw e}
  try{const old=(await db.prepare('SELECT p.purchase_token AS id,p.plan,p.amount_cents,p.status,p.created_at,p.paid_at FROM service_purchases p JOIN links_pool_owners o ON o.pool_id=p.pool_id WHERE o.email=?').bind(email).all()).results||[];purchases.push(...old.map(p=>({...p,legacy:true})))}catch(e){if(!/no such table/i.test(String(e)))throw e}
  purchases.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
- return {email,plan,expired,used,remaining:Math.max(0,plan.slots-used),overLimit:used>plan.slots,pools:[...grouped.values()],purchases,plans:PLANS,games:GAMES,availableGames:[...CREATABLE_GAMES]};
+ return {email,plan,expired,used,managedGameCount:[...grouped.values()].reduce((n,p)=>n+p.games.filter(g=>g.active).length,0),remaining:Math.max(0,plan.slots-used),overLimit:used>plan.slots,pools:[...grouped.values()],purchases,plans:PLANS,games:GAMES,availableGames:[...CREATABLE_GAMES]};
 }
 async function verifyStart(request,env,db,b){
  const email=emailKey(b.email);if(email.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email))throw fail('Enter a valid email address.');
@@ -75,15 +83,21 @@ async function createPool(db,env,email,b,origin,sessionExpiry){
  return {token,playerId:displayName,emailDelivery,pool:{...pool,id:String(pool.id),role:'commissioner',games:games.map(g=>GAMES[g])}};
 }
 async function changeGame(db,email,b){
- const pool=await ownedPool(db,email,b.pool);if(!pool)throw fail('This pool is not in your verified commissioner account.',403);
+ const pool=await manageablePool(db,email,b.pool);if(!pool)throw fail('Commissioner or co-admin access to this pool is required.',403);
+ const slotEmail=pool.ownerEmail;if(!slotEmail)throw fail('The original commissioner needs to set their pool email before adding games.',409);
  const game=String(b.game||'');if(!GAMES[game])throw fail('Choose a supported game.');
+ if(pool.managementRole==='coadmin'){
+  // Import only this delegated pool's legacy games, billed to its original owner.
+  const current=(await db.prepare('SELECT game_type,active FROM pool_active_games WHERE pool_id=?').bind(pool.id).all()).results||[];
+  if(current.length)await db.batch(current.map(g=>db.prepare('INSERT OR IGNORE INTO links_pool_slots(id,email,pool_id,game_type,active) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(),slotEmail,pool.id,g.game_type,Number(g.active)?1:0)));
+ }
  const existing=await db.prepare('SELECT * FROM links_pool_slots WHERE pool_id=? AND game_type=?').bind(pool.id,game).first();
  if(b.action!=='archive'&&!CREATABLE_GAMES.has(game))throw fail('This game is not available for new pools yet.');
  if(b.action==='archive'){
-  if(!existing)throw fail('Game not found.',404);
+  if(!existing&&!await db.prepare('SELECT 1 AS found FROM pool_active_games WHERE pool_id=? AND game_type=?').bind(pool.id,game).first())throw fail('Game not found.',404);
   await db.batch([db.prepare('UPDATE links_pool_slots SET active=0 WHERE pool_id=? AND game_type=?').bind(pool.id,game),db.prepare('UPDATE pool_active_games SET active=0 WHERE pool_id=? AND game_type=?').bind(pool.id,game)]);return {ok:true};
  }
- if(existing?.active)return {ok:true};const ids=await reserveSlots(db,email,[game]);
+ if(existing?.active){await db.prepare('INSERT INTO pool_active_games(pool_id,game_type,is_primary,active,added_at) VALUES(?,?,0,1,?) ON CONFLICT(pool_id,game_type) DO UPDATE SET active=1').bind(pool.id,game,now()).run();return {ok:true}}const ids=await reserveSlots(db,slotEmail,[game]);
  try{const mutations=existing?[
  db.prepare('UPDATE links_pool_slots SET active=1 WHERE id=?').bind(existing.id),db.prepare('DELETE FROM links_pool_slots WHERE id=? AND pool_id IS NULL').bind(ids[0])
  ]:[db.prepare('UPDATE links_pool_slots SET pool_id=?,expires_at=NULL WHERE id=?').bind(pool.id,ids[0])];
@@ -113,10 +127,10 @@ export async function onRequest({request,env}){
  if(b.action==='create')return json(await createPool(db,env,email,b,new URL(request.url).origin,account.expires_at));
  if(['archive','add-game'].includes(b.action))return json(await changeGame(db,email,b));
  if(b.action==='open'){
-  const p=await ownedPool(db,email,b.pool);if(!p)throw fail('This pool is not in your verified commissioner account.',403);
-  const r=await db.prepare("SELECT value FROM pool_settings WHERE pool_id=? AND key='commissioner_player_name'").bind(p.id).first();if(!r?.value)throw fail('This pool needs its commissioner player name restored before switching.',409);
+  const p=await manageablePool(db,email,b.pool);if(!p)throw fail('Commissioner or co-admin access to this pool is required.',403);
+  const r=await db.prepare("SELECT value FROM pool_settings WHERE pool_id=? AND key='commissioner_player_name'").bind(p.id).first(),player=p.actingPlayer||r?.value;if(!player)throw fail('This pool needs its commissioner player name restored before switching.',409);
   const games=(await poolGameKeys(db,p.id)).map(game_type=>({game_type}));
-  const token=crypto.randomUUID()+crypto.randomUUID();await db.prepare("INSERT INTO pool_sessions(token,pool_id,player_name,role,expires_at) VALUES(?,?,?,'admin',?)").bind(token,p.id,r.value,account.expires_at).run();return json({token,playerId:r.value,pool:{...p,id:String(p.id),role:'commissioner',games:games.map(g=>GAMES[g.game_type]||g.game_type)}});
+  const token=crypto.randomUUID()+crypto.randomUUID();await db.prepare("INSERT INTO pool_sessions(token,pool_id,player_name,role,expires_at) VALUES(?,?,?,'admin',?)").bind(token,p.id,player,account.expires_at).run();return json({token,playerId:player,pool:{id:String(p.id),code:p.code,name:p.name,managementRole:p.managementRole,role:'commissioner',games:games.map(g=>GAMES[g.game_type]||g.game_type)}});
  }
  if(b.action==='checkout'){
  if(FREE_GAME_TESTING)throw fail('Pool hosting is free during testing. No package purchase is needed.',409);
