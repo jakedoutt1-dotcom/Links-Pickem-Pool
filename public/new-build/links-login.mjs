@@ -1,6 +1,6 @@
 import {poolPasswordRecovery} from './pool-password-recovery.mjs';
 import {enableAutofillLogin} from './login-autofill.mjs';
-import {identityReady,enabled,rollout,accountApi,savePool,clearPool,legacyToken} from './links-account-client.mjs';
+import {identityReady,enabled,rollout,accountApi,savePool,clearPool,legacyToken} from './links-account-client.mjs?v=pool-visibility1';
 try{await identityReady()}catch(e){const notice=document.getElementById('accountStatus');notice.textContent=e.message;const retry=document.createElement('button');retry.type='button';retry.className='action primary';retry.textContent='Try again';retry.onclick=()=>location.reload();document.getElementById('accountForm').replaceChildren(retry);await new Promise(()=>{})}
 if(!enabled)location.replace('./pool-login.html');
 const box=document.getElementById('accountForm'),status=document.getElementById('accountStatus'),title=document.getElementById('accountTitle'),intro=document.getElementById('accountIntro'),params=new URLSearchParams(location.search);
@@ -15,11 +15,11 @@ async function room(){if(pendingPool||params.has('connect')||params.has('find'))
 async function connections(){
  if(pendingPool&&!poolProof){show('Verify this pool','Enter its current pool password to include it in your choices. Pools remain separate.','<form><label>Current pool password<input name="password" type="password" autocomplete="current-password" required></label><button type="submit" class="action primary">Show my pools</button></form>');submit(async b=>{poolProof=b.password;await connections()});return}
  const j=await accountApi({action:'connection-choices',poolPassword:poolProof});
- show('Connect your pools','Choose the pools you still use. This adds them to your Locker Room—it does not merge their players, picks, history or packages. Unchecked pools stay unchanged.','<form><div id="connectionChoices"></div><button type="submit" class="action primary">Connect selected pools</button></form><p>Missing a pool? Verify it with your current pool login.</p><div class="account-links">'+link('Find another pool','findAnother')+link('Back to Locker Room','skipConnections')+'</div>');
- const list=document.getElementById('connectionChoices');for(const p of j.pools){const label=document.createElement('label');label.className='account-check';const check=document.createElement('input');check.type='checkbox';check.value=p.id;check.name='pool';check.checked=!!p.connected;check.disabled=!!p.connected;const text=document.createElement('span');text.textContent=p.name+' — '+(p.role==='admin'?'Commissioner':'Player')+(p.connected?' · Already connected':'');label.append(check,text);list.append(label)}
+ show('Choose your Locker Room pools','Check the pools you want to show. Uncheck a connected pool to hide it just for you. Your picks, history and admin access stay saved. You can show it again here anytime.','<form><div id="connectionChoices"></div><button type="submit" class="action primary">Save pool choices</button></form><p>Missing a pool? Verify it with your current pool login.</p><div class="account-links">'+link('Find another pool','findAnother')+link('Back to Locker Room','skipConnections')+'</div>');
+ const list=document.getElementById('connectionChoices');for(const p of j.pools){const label=document.createElement('label');label.className='account-check';const check=document.createElement('input');check.type='checkbox';check.value=p.id;check.name='pool';check.checked=!!p.connected&&!p.hidden;const text=document.createElement('span');text.textContent=p.name+' — '+(p.role==='admin'?'Commissioner':'Player')+(p.connected?' · Show in Locker Room':' · Connect to Locker Room');label.append(check,text);list.append(label)}
  if(!j.pools.length)list.textContent='No verified pool memberships found yet. Find a pool below to verify your player login.';
  document.getElementById('findAnother').onclick=finder;document.getElementById('skipConnections').onclick=()=>location.assign(destination);
- submit(async()=>{const pools=[...list.querySelectorAll('input:checked')].map(e=>e.value);await accountApi({action:'connect-selected',pools,poolPassword:poolProof});poolProof='';pendingPool=false;location.replace(destination)});
+ submit(async()=>{const pools=[...list.querySelectorAll('input:checked')].map(e=>e.value);await accountApi({action:'connect-selected',pools,poolPassword:poolProof,updateVisibility:true});poolProof='';pendingPool=false;location.replace(destination)});
 }
 
 function login(){
