@@ -53,5 +53,6 @@
  });
  $('ownedPools').addEventListener('submit',e=>{if(!e.target.dataset.add)return;e.preventDefault();action(async()=>{const game=new FormData(e.target).get('game');if(!game)throw Error('Choose a game first.');await api({action:'add-game',pool:e.target.dataset.add,game});await refresh()})});
  async function finishPayment(){const purchase=new URLSearchParams(location.search).get('purchase');if(!purchase)return;await api({action:'capture',purchase});history.replaceState(null,'',location.pathname);await refresh();message('Payment verified. Your package is ready.')}
- plans();if(localStorage.getItem(key))action(async()=>{await refresh();await finishPayment()});
+ // The current LINKS account may be signed in through its secure cookie alone.
+ plans();action(async()=>{await refresh();await finishPayment()});
 })();
