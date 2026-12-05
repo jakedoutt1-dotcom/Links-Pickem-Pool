@@ -22,7 +22,19 @@ async function api(body,counts=false){
  if(demo){if(body?.action==='bracketSave'){demoEntry={player:'You',picks:structuredClone(body.picks),guess:body.guess,winningGuess:body.winningGuess,submitted:body.submit,version:(demoEntry?.version||0)+1};try{localStorage.setItem(practiceKey,JSON.stringify({date:demoSnapshot.date,entry:demoEntry}))}catch{throw Error('Your browser could not save this practice bracket. Check its storage settings.')}return {ok:true}}throw Error('Setup changes are disabled in the demo.');}
  const r=await fetch('./api/cfp?'+new URLSearchParams({pool,season,...(counts?{counts:1}:{})}),{method:body?'POST':'GET',headers:hostedMode?eventHeaders():{Authorization:'Bearer '+token(),'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),...(body?{body:JSON.stringify({pool,season,...body})}:{})}),j=await r.json();if(!r.ok)throw Error(j.error||'Unable to complete this request.');return j;
 }
-function renderCounts(data){$('cfpCounts').innerHTML='<span><strong>'+Number(data.playerCount??data.bracket?.standings?.rows.length??0)+'</strong> joined</span><span><strong>'+Number(data.entryCount??data.bracket?.standings?.rows.filter(r=>r.submitted).length??0)+'</strong> entered</span>';}
+function renderCounts(data){
+ if(demo)return;
+ $('cfpCounts').hidden=false;
+ $('cfpJoinedCount').textContent=Number(data.playerCount??data.bracket?.standings?.rows.length??0);
+ $('cfpEnteredCount').textContent=Number(data.entryCount??data.bracket?.standings?.rows.filter(r=>r.submitted).length??0);
+ const players=data.players??data.bracket?.standings?.rows.map(r=>({name:r.player}));
+ if(players)$('cfpJoinedNames').innerHTML=players.length?players.map(p=>'<li>'+esc(p.name)+'</li>').join(''):'<li>No players have joined yet.</li>';
+}
+$('cfpJoinedToggle').onclick=()=>{
+ const panel=$('cfpJoinedPlayers');panel.hidden=!panel.hidden;
+ $('cfpJoinedToggle').setAttribute('aria-expanded',String(!panel.hidden));
+ $('cfpJoinedToggle').querySelector('small').textContent=panel.hidden?'View names':'Hide names';
+};
 
 function render(){
  const field=$('cfpContenders'),confirmed=!demo&&data.bracket?.config?.teams;field.hidden=!confirmed;

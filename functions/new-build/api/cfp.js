@@ -2,8 +2,13 @@ import {hostedActor} from '../../lib/hosted-cfp.js';
 import {bracketState} from '../../lib/cfp-bracket.js';
 import {sessionFor} from '../../lib/college.js';
 import {poolGameKeys} from '../../lib/pool-games.js';
+import {ensureLoginNames} from '../../lib/player-login-name.js';
 import {cfpSeason,isPlayoff,normalizePlayoff,gradePlayoff,pickClosed} from '../../../public/new-build/cfp-core.mjs';
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}}),fail=(message,status=400)=>Object.assign(Error(message),{status});
+async function poolRoster(db,pool,hosted){
+ await ensureLoginNames(db);
+ return (await db.prepare('SELECT p.name AS player,COALESCE(d.display_name,p.name) AS name FROM pool_players p LEFT JOIN pool_display_names d ON d.pool_id=p.pool_id AND d.player_name=p.name WHERE p.pool_id=? AND (?=0 OR EXISTS(SELECT 1 FROM links_hosted_cfp_members m WHERE m.pool_id=p.pool_id AND m.player=p.name)) ORDER BY name COLLATE NOCASE,p.name').bind(pool,hosted?1:0).all()).results||[];
+}
 export async function fetchPlayoffs(season){
  const url='https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?'+new URLSearchParams({groups:80,seasontype:3,dates:String(season),week:999,limit:1000});
  const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});if(!r.ok)throw fail('College playoff schedule is unavailable. Saved picks are unchanged.',503);
@@ -49,9 +54,9 @@ export async function onRequest({request,env}){try{
  if(post&&['pick','bracketSave'].includes(b.action)&&actor.viewOnly)throw fail('Join with your LINKS account to enter your own bracket.',403);
  if(post&&['pick','bracketSave'].includes(b.action)&&!unlocked)throw fail('Your commissioner needs to unlock your playoff picks.',403);
  if(!post&&b.counts==='1'){
-  const players=await db.prepare('SELECT COUNT(*) n FROM pool_players p WHERE pool_id=? AND (?=0 OR EXISTS(SELECT 1 FROM links_hosted_cfp_members m WHERE m.pool_id=p.pool_id AND m.player=p.name))').bind(pool,hosted.hosted?1:0).first();
+  const players=(await poolRoster(db,pool,hosted.hosted)).map(({name})=>({name}));
   let entries={n:0};try{entries=await db.prepare('SELECT COUNT(*) n FROM links_cfp_brackets WHERE pool_id=? AND season=? AND submitted=1').bind(pool,season).first()}catch(e){if(!/no such table/i.test(String(e)))throw e}
-  return json({playerCount:players.n,entryCount:entries.n});
+  return json({playerCount:players.length,entryCount:entries.n,players});
  }
  const previous=(await db.prepare('SELECT * FROM links_cfp_games WHERE season=?').bind(season).all()).results||[];let fresh=[],warning='';
  try{fresh=await fetchPlayoffs(season)}catch(error){if(post)throw error;warning='The schedule could not refresh. Showing saved results; picking is paused until it reconnects.'}
@@ -79,8 +84,8 @@ export async function onRequest({request,env}){try{
   statements.push(db.prepare('INSERT INTO links_cfp_picks SELECT ?,?,?,?,?,?,?,(SELECT total_line FROM links_cfp_lines WHERE pool_id=? AND season=? AND event_id=?),? WHERE '+guard+' ON CONFLICT(pool_id,player,season,event_id) DO UPDATE SET team=excluded.team,bonus=excluded.bonus,total_side=excluded.total_side,total_line=excluded.total_line,saved_at=excluded.saved_at').bind(pool,member.name,season,g.id,String(b.team),bonus,total,pool,season,g.id,new Date().toISOString(),...args));
   const results=await db.batch(statements);if(!results.at(-1)?.meta?.changes)throw fail('This game locked, the rules changed, or your confidence points were used. Refresh and review your picks.',409);return json({ok:true});
  }
- const roster=((await db.prepare('SELECT p.name FROM pool_players p WHERE pool_id=? AND (?=0 OR EXISTS(SELECT 1 FROM links_hosted_cfp_members m WHERE m.pool_id=p.pool_id AND m.player=p.name)) ORDER BY p.name').bind(pool,hosted.hosted?1:0).all()).results||[]).map(r=>r.name),picks=(await db.prepare('SELECT * FROM links_cfp_picks WHERE pool_id=? AND season=?').bind(pool,season).all()).results||[];
+ const members=await poolRoster(db,pool,hosted.hosted),roster=members.map(r=>r.player),players=members.map(({name})=>({name})),picks=(await db.prepare('SELECT * FROM links_cfp_picks WHERE pool_id=? AND season=?').bind(pool,season).all()).results||[];
  const access={unlocked};
  if(actor.role==='admin')access.players=(await db.prepare('SELECT p.name,COALESCE(a.unlocked,0) AS unlocked FROM pool_players p LEFT JOIN links_cfp_access a ON a.pool_id=p.pool_id AND a.season=? AND a.player=p.name WHERE p.pool_id=? AND (?=0 OR EXISTS(SELECT 1 FROM links_hosted_cfp_members m WHERE m.pool_id=p.pool_id AND m.player=p.name)) ORDER BY p.name').bind(season,pool,hosted.hosted?1:0).all()).results.map(p=>({name:p.name,unlocked:!!p.unlocked}));
- return json({playerCount:roster.length,entryCount:bracket.standings.rows.filter(r=>r.submitted).length,hostView:!!actor.viewOnly,access,bracket,pool,season,player:member.name,admin:actor.role==='admin',settings:{bonus:!!settings.bonus,totals:!!settings.totals,revision:settings.revision,locked:picks.length>0},games,picks:Object.fromEntries(picks.filter(p=>p.player===member.name).map(p=>[p.event_id,p])),shared:picks.filter(p=>games.some(g=>g.id===p.event_id&&pickClosed(g)&&!g.tbd)),standings:gradePlayoff(roster,picks,games),bonusUsed:picks.filter(p=>p.player===member.name).reduce((n,p)=>n+p.bonus,0),warning,available:!warning});
+ return json({playerCount:roster.length,entryCount:bracket.standings.rows.filter(r=>r.submitted).length,players,hostView:!!actor.viewOnly,access,bracket,pool,season,player:member.name,admin:actor.role==='admin',settings:{bonus:!!settings.bonus,totals:!!settings.totals,revision:settings.revision,locked:picks.length>0},games,picks:Object.fromEntries(picks.filter(p=>p.player===member.name).map(p=>[p.event_id,p])),shared:picks.filter(p=>games.some(g=>g.id===p.event_id&&pickClosed(g)&&!g.tbd)),standings:gradePlayoff(roster,picks,games),bonusUsed:picks.filter(p=>p.player===member.name).reduce((n,p)=>n+p.bonus,0),warning,available:!warning});
  }catch(error){return json({error:error.status?error.message:'College playoff service is unavailable. Saved picks are unchanged.'},error.status||503)}}

@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fixture} from './helpers/pool-format-fixture.mjs';
+import {onRequest} from '../functions/new-build/api/cfp.js';
+import {ensureLoginNames} from '../functions/lib/player-login-name.js';
+import {cfpSeason} from '../public/new-build/cfp-core.mjs';
+
+test('Joined names use pool display names, require membership, and refresh without sports requests or private data',async()=>{
+ const {db}=fixture(),oldFetch=globalThis.fetch;let feedCalls=0;
+ globalThis.fetch=async()=>{feedCalls++;return Response.json({events:[]})};
+ const get=async(token='alice',pool=1,counts=true)=>{
+  const response=await onRequest({env:{DB:db},request:new Request('https://test/new-build/api/cfp?'+new URLSearchParams({pool,season:cfpSeason(),...(counts?{counts:1}:{})}),{headers:token?{Authorization:'Bearer '+token}:{}})});
+  return {status:response.status,headers:response.headers,data:await response.json()};
+ };
+ try{
+  db.raw.exec("INSERT INTO pool_active_games VALUES(1,'cfp',0,1,'2026-01-01'),(2,'cfp',0,1,'2026-01-01');INSERT INTO pool_players VALUES(2,'Other','secret','salt')");
+  await ensureLoginNames(db);
+  db.raw.prepare('INSERT INTO pool_display_names VALUES(?,?,?)').run(1,'Owner','Mike D');
+  const state=await get('alice',1,false);
+  assert.equal(state.status,200);assert.deepEqual(state.data.players,[{name:'Alice'},{name:'Bob'},{name:'Mike D'}]);
+  assert.equal(state.data.playerCount,3);assert.equal(state.data.entryCount,0,'Members are listed even before entering');
+  assert.equal(state.data.access.unlocked,false,'Joining does not unlock picks');
+  const before=feedCalls,counts=await get();
+  assert.equal(counts.status,200);assert.deepEqual(counts.data.players,state.data.players);assert.equal(feedCalls,before,'Roster polling never calls the sports provider');
+  assert.deepEqual(Object.keys(counts.data).sort(),['entryCount','playerCount','players']);
+  assert.equal(counts.headers.get('Cache-Control'),'no-store');
+  assert.deepEqual(await get(null).then(r=>r.status),401);assert.equal((await get('outsider')).status,401);
+  assert.deepEqual((await get('outsider',2)).data.players,[{name:'Other'}],'No cross-pool names');
+  const unsafe='New <script>alert(1)</script> player';
+  db.raw.prepare('INSERT INTO pool_players VALUES(?,?,?,?)').run(1,unsafe,'secret','salt');
+  const updated=await get();assert.equal(updated.data.playerCount,4);assert(updated.data.players.some(p=>p.name===unsafe));
+  assert(updated.data.players.every(p=>Object.keys(p).join()==='name'),'Only display names are returned');
+  db.raw.prepare('DELETE FROM pool_players WHERE pool_id=? AND name=?').run(1,unsafe);
+  assert.equal((await get()).data.playerCount,3,'Removed members disappear on refresh');
+  globalThis.fetch=async()=>{throw Error('offline')};
+  assert.deepEqual((await get('alice',1,false)).data.players,state.data.players,'Names stay available during a schedule outage');
+ }finally{globalThis.fetch=oldFetch;db.raw.close()}
+});

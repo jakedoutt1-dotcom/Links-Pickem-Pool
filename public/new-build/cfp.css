@@ -80,10 +80,19 @@
 
 /* Compact entry header: prioritize the bracket, keep details below it. */
 .workspace #identity{margin:0 0 4px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
-.workspace .cfp-counts{gap:12px;margin:4px 0 10px}
+.workspace .cfp-counts{gap:12px;margin:0}
 .workspace .cfp-counts span{padding:0;border:0;border-radius:0;background:none;font-size:12px;gap:5px}
 .workspace .cfp-counts strong{font-size:15px}
-.workspace #tabs{gap:6px;margin:8px 0 12px}
+.cfp-counts[hidden],.cfp-joined-players[hidden]{display:none}
+.workspace .cfp-counts{align-items:center}
+.cfp-counts button{display:flex;align-items:center;gap:5px;min-height:32px;padding:4px 10px;font-size:12px;background:#10232f;border-color:#8a754a}
+.cfp-counts button small{margin-left:5px;font-size:11px;text-decoration:underline;color:#f1cb78}
+.cfp-joined-players{padding:12px 14px;margin:0 0 12px;border:1px solid #615439;border-radius:10px;background:#0b1c27}
+.cfp-joined-players h2{font-size:15px;margin:0 0 5px;color:#ffe0a0}
+.cfp-joined-players p{font-size:12px;line-height:1.4;margin:0 0 8px;color:#c2d1dc}
+.cfp-joined-players ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px 28px;max-height:260px;overflow:auto;padding:4px 4px 4px 24px;margin:0;font-size:14px;line-height:1.5}
+.cfp-joined-players li{overflow-wrap:anywhere;min-width:0;padding-right:5px}
+.workspace #tabs{gap:6px;margin:4px 0}
 .workspace #tabs button{min-height:44px;padding:8px 12px;font-size:13px}
 .cfp-preview-note{padding:8px 10px;margin:0 0 10px;font-size:12px;line-height:1.5}
 .cfp-bracket-heading{font-size:20px;line-height:1.25;margin:10px 0}
