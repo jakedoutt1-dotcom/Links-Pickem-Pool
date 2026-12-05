@@ -22,7 +22,7 @@ test('Joined names use pool display names, require membership, and refresh witho
   assert.equal(state.data.access.unlocked,false,'Joining does not unlock picks');
   const before=feedCalls,counts=await get();
   assert.equal(counts.status,200);assert.deepEqual(counts.data.players,state.data.players);assert.equal(feedCalls,before,'Roster polling never calls the sports provider');
-  assert.deepEqual(Object.keys(counts.data).sort(),['entryCount','playerCount','players']);
+  assert.deepEqual(Object.keys(counts.data).sort(),['entrants','entryCount','playerCount','players']);assert.deepEqual(counts.data.entrants,[]);
   assert.equal(counts.headers.get('Cache-Control'),'no-store');
   assert.deepEqual(await get(null).then(r=>r.status),401);assert.equal((await get('outsider')).status,401);
   assert.deepEqual((await get('outsider',2)).data.players,[{name:'Other'}],'No cross-pool names');
@@ -34,5 +34,29 @@ test('Joined names use pool display names, require membership, and refresh witho
   assert.equal((await get()).data.playerCount,3,'Removed members disappear on refresh');
   globalThis.fetch=async()=>{throw Error('offline')};
   assert.deepEqual((await get('alice',1,false)).data.players,state.data.players,'Names stay available during a schedule outage');
+ }finally{globalThis.fetch=oldFetch;db.raw.close()}
+});
+
+test('Playoff entrants are submitted brackets in this pool and season, separate from members and drafts',async()=>{
+ const {db}=fixture(),oldFetch=globalThis.fetch,season=cfpSeason();
+ globalThis.fetch=async()=>Response.json({events:[]});
+ const get=async(counts=false)=>{
+  const r=await onRequest({env:{DB:db},request:new Request('https://test/new-build/api/cfp?'+new URLSearchParams({pool:1,season,...(counts?{counts:1}:{})}),{headers:{Authorization:'Bearer alice'}})});
+  assert.equal(r.status,200);return r.json();
+ };
+ try{
+  db.raw.exec("INSERT INTO pool_active_games VALUES(1,'cfp',0,1,'2026-01-01')");
+  await get();await ensureLoginNames(db);db.raw.prepare('INSERT INTO pool_display_names VALUES(?,?,?)').run(1,'Alice','Amanda');
+  const insert=db.raw.prepare('INSERT INTO links_cfp_brackets(pool_id,season,player,picks,guess,winning_guess,submitted,version,saved_at) VALUES(?,?,?,?,?,?,?,1,?)');
+  for(const [pool,year,player,submitted] of [[1,season,'Alice',1],[1,season,'Bob',0],[1,season-1,'Owner',1],[2,season,'Owner',1],[1,season,'Removed member',1]])insert.run(pool,year,player,'{}',55,28,submitted,'2026-12-01');
+  for(const counts of [false,true]){
+   const state=await get(counts);assert.equal(state.playerCount,3);assert.equal(state.entryCount,1);
+   assert.deepEqual(state.players,[{name:'Amanda'},{name:'Bob'},{name:'Owner'}]);assert.deepEqual(state.entrants,[{name:'Amanda'}]);
+   assert(state.entrants.every(p=>Object.keys(p).join()==='name'),'No bracket picks or score predictions in the entrant list');
+  }
+  db.raw.prepare('UPDATE links_cfp_brackets SET submitted=1 WHERE pool_id=? AND season=? AND player=?').run(1,season,'Bob');
+  let state=await get(true);assert.equal(state.entryCount,2);assert.deepEqual(state.entrants,[{name:'Amanda'},{name:'Bob'}]);
+  db.raw.prepare('UPDATE links_cfp_brackets SET submitted=0 WHERE pool_id=? AND season=? AND player=?').run(1,season,'Alice');
+  state=await get(true);assert.equal(state.playerCount,3);assert.equal(state.entryCount,1);assert.deepEqual(state.entrants,[{name:'Bob'}]);
  }finally{globalThis.fetch=oldFetch;db.raw.close()}
 });

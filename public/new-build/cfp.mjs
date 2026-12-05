@@ -29,11 +29,13 @@ function renderCounts(data){
  $('cfpEnteredCount').textContent=Number(data.entryCount??data.bracket?.standings?.rows.filter(r=>r.submitted).length??0);
  const players=data.players??data.bracket?.standings?.rows.map(r=>({name:r.player}));
  if(players)$('cfpJoinedNames').innerHTML=players.length?players.map(p=>'<li>'+esc(p.name)+'</li>').join(''):'<li>No players have joined yet.</li>';
+ const entrants=data.entrants??data.bracket?.standings?.rows.filter(r=>r.submitted).map(r=>({name:r.player}));
+ if(entrants)$('cfpEnteredNames').innerHTML=entrants.length?entrants.map(p=>'<li>'+esc(p.name)+'</li>').join(''):'<li>No playoff brackets have been submitted yet.</li>';
 }
-$('cfpJoinedToggle').onclick=()=>{
- const panel=$('cfpJoinedPlayers');panel.hidden=!panel.hidden;
- $('cfpJoinedToggle').setAttribute('aria-expanded',String(!panel.hidden));
- $('cfpJoinedToggle').querySelector('small').textContent=panel.hidden?'View names':'Hide names';
+for(const prefix of ['cfpJoined','cfpEntered'])$(prefix+'Toggle').onclick=()=>{
+ const panel=$(prefix+'Players');panel.hidden=!panel.hidden;
+ $(prefix+'Toggle').setAttribute('aria-expanded',String(!panel.hidden));
+ $(prefix+'Toggle').querySelector('small').textContent=panel.hidden?'Names':'Hide names';
 };
 
 function render(){
