@@ -10,7 +10,7 @@ test('Closed public challenge cannot open or accept joins through old links',asy
  for(const body of [null,{action:'join'},{action:'publish'}]){
   const db={prepare(){throw Error('Closed event must not access storage')},batch(){throw Error('Closed event must not mutate storage')}};
   const response=await eventRequest({env:{DB:db},request:new Request('https://test/new-build/api/hosted-cfp',{method:body?'POST':'GET',headers:{Origin:'https://test'},...(body?{body:JSON.stringify(body)}:{})})});
-  assert.equal(response.status,410);const result=await response.json();assert.equal(result.closed,true);assert.match(result.error,/still available in your pool/);
+  assert.equal(response.status,410);const result=await response.json();assert.equal(result.closed,true);assert.match(result.error,/from your pool in your Locker Room/);assert(!/challenge|sponsor|prize/i.test(result.error));
  }
 });
 test('Retiring hosted event preserves entries and keeps independent pool CFP working',async()=>{

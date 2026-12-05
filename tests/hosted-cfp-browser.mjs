@@ -18,8 +18,9 @@ try{for(const width of [390,1280]){
   const file=resolve(root,'.'+u.pathname);if(existsSync(file))return route.fulfill({body:readFileSync(file),contentType:({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'}[extname(file)]||'application/octet-stream')});return route.fulfill({status:404,body:''});
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/new-build/cfp.html?event=links');
- await page.getByRole('heading',{name:'LINKS-hosted challenge unavailable',exact:true}).waitFor();
- assert.match(await page.locator('#hostedEvent').innerText(),/still available in your pool/);
+ await page.locator('#hostedEvent').getByRole('heading',{name:'College Playoff Pick’em',exact:true}).waitFor();
+ assert.match(await page.locator('#hostedEvent').innerText(),/from your pool in your Locker Room/);
+ assert(!/challenge|sponsor|prize|not running|unavailable/i.test(await page.locator('#hostedEvent').innerText()),'The page must not discuss the retired event');
  assert.equal(await page.locator('#hostedEvent a').getAttribute('href'),'./control-center.html');
  assert.equal(await page.locator('.workspace').isHidden(),true);
  assert.equal(await page.locator('#fieldCountdown').isHidden(),true);

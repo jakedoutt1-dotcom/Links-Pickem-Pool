@@ -17,7 +17,7 @@ export function shareHostedEvent(){
 export async function mountHostedEvent(root,onReady){
  const workspace=document.querySelector('.workspace');workspace.hidden=true;
  if(!HOSTED_CFP_OPEN){
-  root.innerHTML='<h2>LINKS-hosted challenge unavailable</h2><p>'+esc(HOSTED_CFP_CLOSED_MESSAGE)+'</p><a class="action" href="./control-center.html">Open my Locker Room</a>';
+  root.innerHTML='<h2>College Playoff Pick’em</h2><p>'+esc(HOSTED_CFP_CLOSED_MESSAGE)+'</p><a class="action" href="./control-center.html">Open my Locker Room</a>';
   return;
  }
  const hero=document.querySelector('.cfp-hero');
