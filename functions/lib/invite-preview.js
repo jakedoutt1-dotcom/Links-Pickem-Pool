@@ -3,14 +3,16 @@ const gameCards={'trivia-rally':'trivia-rally-cover-v1.png','friend-challenge':'
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export async function invitePreview(request,response){
  if(request.method!=='GET'||!response.ok||!response.headers.get('Content-Type')?.includes('text/html'))return response;
- const url=new URL(request.url),page=url.pathname.split('/').pop().replace(/\.html$/,''),join=['join','join-pool'].includes(page),game=games[page];
+ const url=new URL(request.url),page=url.pathname.split('/').pop().replace(/\.html$/,''),join=['join','join-pool'].includes(page),game=games[page],playoff=join&&url.searchParams.get('game')==='cfp';
  if(!join&&!game)return response;
  const clean=new URL(url.pathname,url.origin);
- if(join){for(const key of ['qr','invite']){const value=url.searchParams.get(key);if(value&&/^[a-zA-Z0-9-]{10,100}$/.test(value))clean.searchParams.set(key,value)}if(!clean.searchParams.size)return response}
+ if(join){for(const key of ['qr','invite']){const value=url.searchParams.get(key);if(value&&/^[a-zA-Z0-9-]{10,100}$/.test(value))clean.searchParams.set(key,value)}if(!clean.searchParams.size)return response;if(playoff)clean.searchParams.set('game','cfp')}
  else {const room=url.searchParams.get('room');if(room&&/^[a-fA-F0-9]{10}$/.test(room))clean.searchParams.set('room',room)}
- const title=join?'Join a LINKS pool':'Join '+game+' on LINKS',description=join?'You are invited! Open your invitation to join the pool and play with your crew.':'Your friends. Your phones. One game. Open the invitation to join '+game+'.',image=url.origin+(gameCards[page]?'/new-build/assets/'+gameCards[page]:'/links-small-logo.png'),imageAlt=gameCards[page]?game+' — LINKS game artwork':'LINKS — Picks. Pools. People.';
+ const artwork=playoff?'cfp-bracket-card-v2.png':gameCards[page],label=playoff?'College Football Playoff Pick’em':game;
+ const title=playoff?'Join '+label+' on LINKS':join?'Join a LINKS pool':'Join '+game+' on LINKS',description=playoff?'Pick winners from the first round through the championship. Join your pool and create your full college playoff bracket.':join?'You are invited! Open your invitation to join the pool and play with your crew.':'Your friends. Your phones. One game. Open the invitation to join '+game+'.',image=url.origin+(artwork?'/new-build/assets/'+artwork:'/links-small-logo.png'),imageAlt=artwork?label+' — LINKS game artwork':'LINKS — Picks. Pools. People.';
  let html=await response.text();html=html.replace(/<meta\b[^>]*(?:property|name)=["'](?:og:|twitter:)[^"']*["'][^>]*>/gi,'');
- const tags={'og:type':'website','og:site_name':'LINKS','og:title':title,'og:description':description,'og:url':clean.href,'og:image':image,'og:image:alt':imageAlt,'twitter:card':gameCards[page]?'summary_large_image':'summary','twitter:title':title,'twitter:description':description,'twitter:image':image,'twitter:image:alt':imageAlt};
+ const tags={'og:type':'website','og:site_name':'LINKS','og:title':title,'og:description':description,'og:url':clean.href,'og:image':image,'og:image:alt':imageAlt,'twitter:card':artwork?'summary_large_image':'summary','twitter:title':title,'twitter:description':description,'twitter:image':image,'twitter:image:alt':imageAlt};
+ if(playoff)html=html.replace(/<title>[^<]*<\/title>/i,'<title>'+escape(title)+'</title>');
  html=html.replace(/<\/head>/i,Object.entries(tags).map(([key,value])=>'<meta '+(key.startsWith('og:')?'property':'name')+'="'+key+'" content="'+escape(value)+'">').join('')+'</head>');
  const headers=new Headers(response.headers);headers.delete('Content-Length');headers.delete('ETag');headers.set('Cache-Control','private, no-store');headers.set('Referrer-Policy','same-origin');
  return new Response(html,{status:response.status,headers});
