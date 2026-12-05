@@ -1,5 +1,6 @@
-import {playoffNavigation} from './cfp-navigation.mjs?v=1';
-import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=challenge-share2';
+import {playoffNavigation} from './cfp-navigation.mjs?v=hosted-closed1';
+import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=hosted-closed1';
+import {HOSTED_CFP_OPEN} from './hosted-cfp-status.mjs';
 import {mountBracket} from './cfp-bracket-ui.mjs?v=pool-results1';
 import {SLOTS,participants,BRACKET_RULES,bracketStandings,cleanBracket} from './cfp-bracket-core.mjs?v=pool-return1';
 import {cfpSeason} from './cfp-core.mjs';
@@ -66,7 +67,7 @@ const refreshTimer=setInterval(()=>{if(!document.hidden&&!busy&&data&&(['scores'
 // Official Selection Day broadcast start; this is not the bracket entry deadline.
 function updateFieldCountdown(){
  const el=$('fieldCountdown');if(!el)return;
- el.hidden=season!==2026||(!demo&&!!data?.bracket?.config);if(el.hidden)return;
+ el.hidden=(hostedMode&&!HOSTED_CFP_OPEN)||season!==2026||(!demo&&!!data?.bracket?.config);if(el.hidden)return;
  const left=Date.parse('2026-12-06T12:00:00-05:00')-Date.now();
  const label=$('fieldCountdownClock');if(left<=0){label.textContent=left>-10800000?'Selection show is underway — awaiting the official field':'Awaiting the confirmed official field';return;}
  const seconds=Math.floor(left/1000),days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);

@@ -2,6 +2,7 @@ import {accountSession,digest,emailKey} from '../../lib/commissioner-account.js'
 import {ownerSession} from '../../lib/owner-auth.js';
 import {hostedEvent,ensureHostedCFP} from '../../lib/hosted-cfp.js';
 import {cfpSeason} from '../../../public/new-build/cfp-core.mjs';
+import {HOSTED_CFP_OPEN,HOSTED_CFP_CLOSED_MESSAGE} from '../../../public/new-build/hosted-cfp-status.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 async function ensureEvent(db,season){const existing=await hostedEvent(db,season);if(existing)return existing;
    const code='LCFP'+crypto.randomUUID().replaceAll('-','').slice(0,12),stamp=new Date().toISOString(),secret=crypto.randomUUID()+crypto.randomUUID();
@@ -16,6 +17,7 @@ async function ensureEvent(db,season){const existing=await hostedEvent(db,season
 }
 export async function onRequest({request,env}){try{
  if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed.'},405);
+ if(!HOSTED_CFP_OPEN)return json({error:HOSTED_CFP_CLOSED_MESSAGE,closed:true},410);
  if(request.method==='POST'&&request.headers.get('Origin')!==new URL(request.url).origin)return json({error:'Open the LINKS event before continuing.'},403);
  const db=env.DB;if(!db)return json({error:'Event unavailable. Try again shortly.'},503);
  const season=cfpSeason();await ensureHostedCFP(db);

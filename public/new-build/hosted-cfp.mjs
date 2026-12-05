@@ -1,10 +1,12 @@
 import qrcode from './vendor/qrcode.mjs';
+import {HOSTED_CFP_OPEN,HOSTED_CFP_CLOSED_MESSAGE} from './hosted-cfp-status.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const hostedMode=new URLSearchParams(location.search).get('event')==='links';
 export const hostedAdmin=hostedMode&&new URLSearchParams(location.search).get('admin')==='1';
 export function eventHeaders(){return {'Content-Type':'application/json','x-links-account':localStorage.getItem('links-account-token')||'',...(hostedAdmin?{Authorization:'Bearer '+(sessionStorage.getItem('links-owner-admin-token')||'')}:{})};}
 async function eventApi(body){const r=await fetch('./api/hosted-cfp',{method:body?'POST':'GET',headers:eventHeaders(),cache:'no-store',signal:AbortSignal.timeout(20000),...(body?{body:JSON.stringify(body)}:{})}),j=await r.json();if(!r.ok)throw Error(j.error||'Event unavailable.');return j;}
 export function shareHostedEvent(){
+ if(!HOSTED_CFP_OPEN)return;
  const url=new URL('./cfp.html?event=links',location.href).href,d=document.createElement('dialog');d.className='hosted-event-share';
  d.innerHTML='<h2>Share the LINKS playoff challenge</h2><div data-qr></div><input aria-label="Event link" readonly><div><button data-copy>Copy link</button> <button data-share>Share event</button> <button data-close>Close</button></div><p role="status"></p>';
  d.querySelector('input').value=url;const qr=qrcode(0,'M');qr.addData(url);qr.make();d.querySelector('[data-qr]').innerHTML=qr.createSvgTag({scalable:true,cellSize:5,margin:20});d.querySelector('svg').setAttribute('aria-label','Scan to join the LINKS playoff challenge');
@@ -14,6 +16,10 @@ export function shareHostedEvent(){
 }
 export async function mountHostedEvent(root,onReady){
  const workspace=document.querySelector('.workspace');workspace.hidden=true;
+ if(!HOSTED_CFP_OPEN){
+  root.innerHTML='<h2>LINKS-hosted challenge unavailable</h2><p>'+esc(HOSTED_CFP_CLOSED_MESSAGE)+'</p><a class="action" href="./control-center.html">Open my Locker Room</a>';
+  return;
+ }
  const hero=document.querySelector('.cfp-hero');
  if(hero&&!document.getElementById('shareChallengeTop')){
   const bar=document.createElement('div');bar.className='cfp-challenge-share';

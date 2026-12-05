@@ -8,6 +8,9 @@ import {ensureTransition} from '../../functions/lib/login-transition.js';
 import {onRequest as eventRequest} from '../../functions/new-build/api/hosted-cfp.js';
 import {onRequest as cfpRequest} from '../../functions/new-build/api/cfp.js';
 import {cfpSeason} from '../../public/new-build/cfp-core.mjs';
+// This historical load scenario targets the retired public event.
+import {HOSTED_CFP_OPEN} from '../../public/new-build/hosted-cfp-status.mjs';
+if(!HOSTED_CFP_OPEN){console.log('SKIP retired public challenge load scenario; pool concurrency checks remain in concurrent-games.mjs');process.exit(0)}
 const users=Number(process.env.LINKS_LOAD_USERS||500),concurrency=Number(process.env.LINKS_LOAD_CONCURRENCY||250);
 assert(Number.isInteger(users)&&users>=1&&users<=1000);assert(Number.isInteger(concurrency)&&concurrency>=1&&concurrency<=500);
 const {db:base}=fixture();let tail=Promise.resolve(),queries=0;
