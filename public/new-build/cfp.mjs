@@ -1,12 +1,12 @@
 import {playoffNavigation} from './cfp-navigation.mjs?v=hosted-closed1';
 import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=hosted-closed1';
 import {HOSTED_CFP_OPEN} from './hosted-cfp-status.mjs';
-import {mountBracket} from './cfp-bracket-ui.mjs?v=pool-results1';
+import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=bracket-viewer1';
 import {SLOTS,participants,BRACKET_RULES,bracketStandings,cleanBracket} from './cfp-bracket-core.mjs?v=pool-return1';
 import {cfpSeason} from './cfp-core.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const q=new URLSearchParams(location.search),demo=q.get('demo')==='1';let selected={};try{selected=JSON.parse(localStorage.getItem('links-current-pool')||'{}')}catch{}
-let pool=q.get('pool')||selected.id;const token=()=>localStorage.getItem('links-legacy-token')||localStorage.getItem('links-token');let season=Number(q.get('season')||q.get('returnSeason'))||cfpSeason(),view='picks',data,busy=false,demoEntry=null,demoFinal=false,demoSnapshot=null;const practiceKey='links-cfp-practice-v3';
+let pool=q.get('pool')||selected.id;const token=()=>localStorage.getItem('links-legacy-token')||localStorage.getItem('links-token');let season=Number(q.get('season')||q.get('returnSeason'))||cfpSeason(),view='picks',data,busy=false,demoEntry=null,demoFinal=false,demoSnapshot=null;let bracketPlayer='';const practiceKey='links-cfp-practice-v3';
 
 $('cfpContenders').closest('main').querySelector('.workspace').after($('cfpContenders'));
 if(demo||(pool&&!hostedMode))$('hostedEvent').hidden=true;
@@ -38,6 +38,7 @@ for(const prefix of ['cfpJoined','cfpEntered'])$(prefix+'Toggle').onclick=()=>{
  $(prefix+'Toggle').querySelector('small').textContent=panel.hidden?'Names':'Hide names';
 };
 
+function showPlayerBracket(player){if(busy)return;bracketPlayer=player;view='player-bracket';render();$('content').scrollIntoView({block:'start'});}
 function render(){
  const field=$('cfpContenders'),confirmed=!demo&&data.bracket?.config?.teams;field.hidden=!confirmed;
  if(confirmed){field.innerHTML='<div class="contender-title"><h2>OFFICIAL PLAYOFF LINEUP</h2><p>The confirmed tournament seeds.</p></div><ol class="cfp-team-standings">'+confirmed.map(t=>'<li><span class="cfp-team-rank">#'+t.seed+'</span><img src="'+esc(t.logo)+'" alt="" width="28" height="28"><span class="cfp-team-full">'+esc(t.name)+'</span><abbr class="cfp-team-short" title="'+esc(t.name)+'">'+esc(t.name.slice(0,4).toUpperCase())+'</abbr><span class="cfp-team-record">'+esc(t.record||'')+'</span></li>').join('')+'</ol>';}else field.replaceChildren();
@@ -45,7 +46,7 @@ function render(){
  if(hostedMode){$('identity').textContent='Your bracket · '+data.player;$('identity').title=selected.name||'LINKS College Playoff Challenge';}
  $('cfpVenmo').hidden=demo||hostedMode;
  renderCounts(data);
- const views={picks:'Full bracket',scores:demo?'Sample results':'Live scores',standings:'Leaderboard',compare:'Everyone’s picks'};$('tabs').innerHTML=Object.entries(views).map(([key,label])=>'<button data-view="'+key+'" class="'+(view===key?'active':'')+'">'+label+'</button>').join('');$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(busy)return;view=b.dataset.view;render()});
+ const views={picks:'Full bracket',scores:demo?'Sample results':'Live scores',standings:'Leaderboard',compare:'Everyone’s picks'};$('tabs').innerHTML=Object.entries(views).map(([key,label])=>'<button data-view="'+key+'" class="'+((view==='player-bracket'?'standings':view)===key?'active':'')+'">'+label+'</button>').join('');$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(busy)return;view=b.dataset.view;render()});
  if(!demo&&data.admin&&!hostedMode){const share=document.createElement('button');share.type='button';share.textContent='Share pool';share.onclick=async()=>{share.disabled=true;try{await (await import('./invite-qr.mjs?v=cfp-share1')).openInviteQR(pool,{game:'cfp'})}catch(error){$('message').textContent=error.message}finally{share.disabled=false}};$('tabs').append(share);}
  const accessPanel=$('playerAccess');accessPanel.hidden=demo||!data.admin||hostedMode;
  if(!accessPanel.hidden){
@@ -57,7 +58,8 @@ function render(){
    catch(error){accessPanel.querySelector('#accessStatus').textContent=error.message;accessPanel.querySelectorAll('button').forEach(b=>b.disabled=false);}
   });
  }
- if(mountBracket({root:$('content'),data,view,api,reload:load,demo,navigation:playoffNavigation(q,{pool,season}),showPicks:player=>{view='compare';$('content')._comparePlayer=player;render();}}))return;
+ if(view==='player-bracket'){mountSharedBracket({root:$('content'),data,player:bracketPlayer,showBracket:showPlayerBracket,onBack:()=>{view='standings';render()}});return;}
+ if(mountBracket({root:$('content'),data,view,api,reload:load,demo,showBracket:showPlayerBracket,navigation:playoffNavigation(q,{pool,season}),showPicks:player=>{view='compare';$('content')._comparePlayer=player;render();}}))return;
  if(!demo&&!data.bracket?.config){$('content').innerHTML='<h2>Waiting for the official lineup</h2><p>The confirmed teams and schedule will appear automatically.</p>';return;}
  $('content').innerHTML='<h2>'+(demo?'Simulated playoff results':'Official playoff results')+'</h2>'+(data.games.length?data.games.map(g=>'<article class="cfp-entry"><h3>'+esc(g.title)+'</h3><p>'+esc(g.away.name)+' '+esc(g.away.score??'')+' vs. '+esc(g.home.name)+' '+esc(g.home.score??'')+'</p><p>'+esc(g.status)+' · '+(demo?'Practice matchup':esc(new Date(g.start).toLocaleString()))+'</p></article>').join(''):'<p>No playoff schedule is posted yet.</p>')+(demo?'<button id="demoResults">'+(demoFinal?'Reset demo results':'Simulate final results')+'</button>':'');
  if($('demoResults'))$('demoResults').onclick=()=>{demoFinal=!demoFinal;void load()};
@@ -75,9 +77,9 @@ async function load(){
 }
 $('refresh').onclick=()=>void load();$('season').onchange=()=>{if(busy){$('season').value=season;return}season=Number($('season').value);demoEntry=null;demoFinal=false;void load()};
 if(hostedMode)void mountHostedEvent($('hostedEvent'),async event=>{pool=event.id;season=event.season;selected={name:event.name};$('season').value=season;$('season').disabled=true;await load()});else if(demo||(pool&&token()))void load();else $('message').innerHTML='Sign in through <a href="./control-center.html">your Locker Room</a>, or <a href="'+esc(playoffNavigation(q,{pool,season}).practiceHref)+'">try the demo</a>.';
-const timer=setInterval(()=>{if(!demo&&data?.bracket?.config&&Date.now()>=Date.parse(data.bracket.config.deadline)){data.bracket.locked=true;$('content').querySelectorAll('#bracketSave button,#bracketSave input,#championshipGuess,#championshipWinnerGuess,[data-slot] button,[data-slot] select').forEach(b=>b.disabled=true);const note=$('bracketStatus');if(note)note.textContent='The entire bracket is locked. No more edits can be saved.';}},1000);
+const timer=setInterval(()=>{if(!demo&&data?.bracket?.config&&Date.now()>=Date.parse(data.bracket.config.deadline)){data.bracket.locked=true;$('content').querySelectorAll('#bracketSave button,#bracketSave input,#championshipGuess,#championshipWinnerGuess,[data-slot] button,[data-slot] select').forEach(b=>b.disabled=true);const note=$('bracketStatus');if(note&&view!=='player-bracket')note.textContent='The entire bracket is locked. No more edits can be saved.';}},1000);
 const countTimer=setInterval(()=>{if(!demo&&data&&!busy&&!document.hidden)void api(null,true).then(renderCounts).catch(()=>{})},30000);window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(countTimer)},{once:true});
-const refreshTimer=setInterval(()=>{if(!document.hidden&&!busy&&data&&(['scores','standings','compare'].includes(view)||!data?.bracket?.config||data?.access?.unlocked===false))void load()},60000);window.addEventListener('pagehide',e=>{if(!e.persisted){clearInterval(timer);clearInterval(refreshTimer)}},{once:true});
+const refreshTimer=setInterval(()=>{if(!document.hidden&&!busy&&data&&(['scores','standings','compare','player-bracket'].includes(view)||!data?.bracket?.config||data?.access?.unlocked===false))void load()},60000);window.addEventListener('pagehide',e=>{if(!e.persisted){clearInterval(timer);clearInterval(refreshTimer)}},{once:true});
 
 // Official Selection Day broadcast start; this is not the bracket entry deadline.
 function updateFieldCountdown(){
