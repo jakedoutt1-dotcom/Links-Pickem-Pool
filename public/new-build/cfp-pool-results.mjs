@@ -1,10 +1,29 @@
-import {SLOTS,ROUNDS} from './cfp-bracket-core.mjs?v=compact-header1';
+import {SLOTS,ROUNDS,ROUND_POINTS,participants} from './cfp-bracket-core.mjs?v=compact-header1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pageSize=8;
+// Maximum still reachable: earned points plus unresolved picks whose teams remain alive.
+export function possiblePoints(entry,teams,results={}){
+ if(!entry?.submitted)return null;
+ const actual={},eliminated=new Set();let earned=0,remaining=0;
+ for(const slot of SLOTS){
+  const result=results[slot.id];if(!result)continue;
+  const ids=participants(slot,actual,teams);for(const id of ids)if(id!==result.winner)eliminated.add(id);
+  actual[slot.id]={team:result.winner};
+ }
+ for(const slot of SLOTS){
+  const pick=entry.picks?.[slot.id]?.team;if(!pick)continue;
+  if(results[slot.id]){if(results[slot.id].winner===pick)earned+=ROUND_POINTS[slot.round];}
+  else if(!eliminated.has(pick))remaining+=ROUND_POINTS[slot.round];
+ }
+ return earned+remaining;
+}
 export function mountPoolResults({root,state,teams,view,showPicks,showBracket}){
  const rows=state.standings.rows.filter(r=>r.submitted),team=id=>teams.find(t=>t.id===id);
  if(view==='standings'){
-  root.innerHTML='<h2>Pool leaderboard</h2><p>Only entered brackets count. Correct picks earn 10 / 20 / 40 / 80 points by round, up to 280.</p><p class="cfp-results-note">After all games finish, ties use closest championship total, closest winning-team score, then most correct picks. Remaining exact ties share rank.</p>'+(rows.length?'<div class="table-wrap"><table><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Correct</th><th scope="col">Championship guess</th><th scope="col">Total difference</th><th scope="col">Winner score guess</th><th scope="col">Winner difference</th><th scope="col">Picks</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td>'+r.rank+'</td><th scope="row">'+esc(r.player)+(state.locked&&showBracket?'<button type="button" data-player-bracket="'+i+'">View bracket</button>':'')+'</th><td>'+r.points+'</td><td>'+r.wins+'/11</td><td>'+esc(r.guess??'—')+'</td><td>'+esc(r.difference??'—')+'</td><td>'+esc(r.winningGuess??'—')+'</td><td>'+esc(r.winningDifference??'—')+'</td><td>'+(state.locked?'<div class="cfp-result-actions">'+'<button type="button" data-player-picks="'+i+'">View picks</button></div>':'Private')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No playoff brackets have been entered yet. Players appear here after submitting a complete bracket. After the first kickoff, use View bracket to open their full bracket.</p>')+(!state.locked?'<p>Everyone’s picks and score predictions stay private until the first playoff kickoff.</p>':'');
+  root.innerHTML='<h2>Pool leaderboard</h2><p class="cfp-results-note">10 / 20 / 40 / 80 points by round · 280 maximum. Possible includes points earned plus picks still alive.</p>'+(rows.length?'<div class="table-wrap cfp-leaderboard-wrap"><table class="cfp-leaderboard"><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Possible</th></tr></thead><tbody>'+rows.map((r,i)=>{
+   const entry=state.locked?state.shared?.find(e=>e.submitted&&e.player===r.player):null,possible=possiblePoints(entry,teams,state.standings.results);
+   return '<tr><td>'+r.rank+'</td><th scope="row"><span class="cfp-leader-name">'+esc(r.player)+'</span>'+(state.locked&&showBracket?'<button type="button" data-player-bracket="'+i+'">View bracket</button>':'')+'<details class="cfp-leader-details"><summary>Details</summary><dl><div><dt>Correct picks</dt><dd>'+r.wins+'/11</dd></div>'+(state.locked?'<div><dt>Championship total guess</dt><dd>'+esc(r.guess??'—')+'</dd></div><div><dt>Total difference</dt><dd>'+esc(r.difference??'—')+'</dd></div><div><dt>Winning-team score guess</dt><dd>'+esc(r.winningGuess??'—')+'</dd></div><div><dt>Winner difference</dt><dd>'+esc(r.winningDifference??'—')+'</dd></div>':'')+'</dl>'+(state.locked?'<button type="button" data-player-picks="'+i+'">View picks</button>':'<p>Brackets and score predictions are private until kickoff.</p>')+'</details></th><td><strong>'+r.points+'</strong></td><td>'+esc(possible??'—')+'</td></tr>';
+  }).join('')+'</tbody></table></div>':'<p>No playoff brackets have been entered yet. Players appear here after submitting a complete bracket. After the first kickoff, use View bracket to open their full bracket.</p>')+(!state.locked?'<p>Everyone’s picks and score predictions stay private until the first playoff kickoff.</p>':'')+'<details class="cfp-results-note"><summary>Scoring &amp; tiebreakers</summary><p>Only entered brackets count. After all games finish, ties use closest championship total, closest winning-team score, then most correct picks. Remaining exact ties share rank.</p></details>';
   root.querySelectorAll('[data-player-bracket]').forEach(b=>b.onclick=()=>showBracket(rows[Number(b.dataset.playerBracket)].player));
   root.querySelectorAll('[data-player-picks]').forEach(b=>b.onclick=()=>showPicks(rows[Number(b.dataset.playerPicks)].player));return;
  }

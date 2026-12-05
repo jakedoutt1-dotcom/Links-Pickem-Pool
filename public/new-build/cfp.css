@@ -123,3 +123,65 @@
   outline: 2px solid #a8ceff;
   outline-offset: 3px;
 }
+
+/* Room to read each team; round shortcuts provide a compact phone alternative. */
+.cfp-board-viewport[data-layout="bracket"] .cfp-bracket{min-width:1780px;grid-template-columns:repeat(7,minmax(0,1fr));gap:24px}
+.cfp-board-viewport[data-layout="bracket"] .cfp-round{grid-template-rows:54px repeat(4,140px);gap:16px}
+.cfp-board-viewport[data-layout="bracket"] .cfp-round>h3{font-size:16px}
+.cfp-round>h3 small{font-size:12px;margin-top:4px}
+.cfp-board-viewport[data-layout="bracket"] .cfp-entry{padding:12px}
+.cfp-board-viewport .cfp-game-label{display:flex;justify-content:space-between;gap:6px;font-size:12px;margin:0 0 10px}
+.cfp-game-label span{font-weight:400;white-space:nowrap}
+.cfp-board-viewport .teams{margin:0;gap:8px}
+.cfp-board-viewport .teams button[data-pick]{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:70px;padding:10px;text-align:left}
+.cfp-board-viewport .teams button[data-pick] img{width:32px;height:32px;flex:0 0 32px}
+.cfp-board-viewport .teams button .cfp-team-copy{display:block;flex:1;min-width:0}
+.cfp-board-viewport .teams button[data-pick] b{display:block;font-size:15px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.cfp-board-viewport .teams button[data-pick] small{display:block;margin-top:4px;font-size:11px;line-height:1.3;color:#c3d1d9}
+.cfp-team-seed{font-size:12px;color:#cfdae1;font-weight:400}
+.cfp-board-viewport .cfp-round-points{display:none}
+.cfp-board-viewport .cfp-advancement{font-size:12px;line-height:1.4;margin-top:10px;padding-top:8px}
+.cfp-board-viewport .cfp-feeder{min-height:70px;padding:10px;font-size:13px}
+.cfp-board-viewport .cfp-feeder span{font-size:13px;white-space:normal}
+.cfp-board-viewport .cfp-feeder b,.cfp-board-viewport .cfp-feeder small{display:none}
+.cfp-round[hidden]{display:none!important}
+.cfp-board-viewport[data-layout="rounds"] .cfp-bracket{display:block;min-width:0}
+.cfp-board-viewport[data-layout="rounds"] .cfp-round{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:16px;align-items:start}
+.cfp-board-viewport[data-layout="rounds"] .cfp-round>h3{grid-column:1/-1;font-size:17px;margin:0}
+.cfp-board-viewport[data-layout="rounds"] .cfp-entry{padding:14px;margin:0;min-width:0}
+.cfp-board-viewport[data-layout="rounds"] .cfp-entry h4{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cfp-progress{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin:10px 0;background:#10232d;border:1px solid #365463;border-radius:10px}
+.cfp-progress>div{flex:1;min-width:0}.cfp-progress strong,.cfp-progress span{display:block;font-size:13px;line-height:1.5}.cfp-progress span{font-size:12px;color:#b8cdd8}
+.cfp-progress progress{display:block;width:100%;height:6px;margin:6px 0 0;accent-color:#efc66d}
+.cfp-progress button{font-size:12px;padding:8px 10px;max-width:140px}
+.cfp-progress button[hidden]{display:none}
+.cfp-round-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px 0;margin:0;position:sticky;top:0;z-index:4;background:#121312;overflow:visible;scroll-margin-top:8px}
+.cfp-round-shortcuts button{font-size:12px;line-height:1.3;padding:8px 5px;white-space:normal;min-height:44px;border-bottom:3px solid var(--shortcut-color);color:var(--shortcut-color)}
+.cfp-round-shortcuts [data-round="0"]{--shortcut-color:#69b9ff}.cfp-round-shortcuts [data-round="1"]{--shortcut-color:#8cf48d}.cfp-round-shortcuts [data-round="2"]{--shortcut-color:#d18bff}.cfp-round-shortcuts [data-round="3"]{--shortcut-color:#ffd56b}
+.cfp-round-shortcuts [aria-pressed="true"]{background:#25383e;border-color:var(--shortcut-color);box-shadow:inset 0 0 0 1px var(--shortcut-color);font-weight:700}
+.cfp-round-pager{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.cfp-round-pager button{font-size:13px}
+.cfp-tiebreaker label{font-size:13px}.cfp-board-viewport[data-layout="bracket"] .cfp-tiebreaker input{font-size:16px;min-height:44px}
+.cfp-tiebreaker details{font-size:12px;margin-top:10px}.cfp-tiebreaker summary{cursor:pointer;min-height:32px;align-content:center}
+#bracketSave.cfp-savebar{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px;background:#10232ff5;border-color:#ad945b;position:sticky;bottom:8px;z-index:5;box-shadow:0 -4px 18px #0005;backdrop-filter:blur(12px);margin:14px 0}
+.cfp-save-copy{display:grid;gap:4px}.cfp-save-copy strong{font-size:13px;color:#f6dfaa}.cfp-save-copy small{font-size:11px;color:#c1d0d9}
+.cfp-save-actions{display:flex;gap:8px}.cfp-savebar .cfp-save-actions button{margin:0!important;padding:10px 12px;font-size:13px}
+.cfp-savebar [type="submit"]{background:#edc466;color:#111c24;font-weight:700}
+#saveStatus{flex-basis:100%;font-size:13px;line-height:1.4;color:#ffe0a0;margin:0}#saveStatus:empty{display:none}
+.cfp-scoring-help{margin:16px 0}.cfp-scoring-help summary{min-height:44px;align-content:center;cursor:pointer}
+.cfp-leaderboard{table-layout:fixed}.cfp-leaderboard th,.cfp-leaderboard td{padding:12px 8px;vertical-align:top}.cfp-leaderboard thead th:first-child{width:13%}.cfp-leaderboard thead th:nth-child(2){width:49%}.cfp-leaderboard thead th:nth-child(n+3){width:19%;text-align:right}.cfp-leaderboard td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.cfp-leader-name{display:block;font-size:14px;line-height:1.4;color:#f5f1e8;overflow-wrap:anywhere}
+.cfp-leader-details{font-weight:400;color:#c8d4dc;margin-top:10px}.cfp-leader-details summary{cursor:pointer;min-height:32px;align-content:center;font-size:12px}.cfp-leader-details dl{font-size:12px;margin:4px 0 10px}.cfp-leader-details dl div{margin:8px 0}.cfp-leader-details dd{margin:3px 0 0;color:#fff}.cfp-leader-details p{font-size:12px;line-height:1.4}
+#bracketSave.cfp-savebar:has(button:disabled):not(:has(button:enabled)){position:static;box-shadow:none}
+#cfpSaveSummary[data-saved="true"]{color:#a9ecc0}
+.workspace #tabs{padding-bottom:4px}
+@media(max-width:600px){
+ .workspace #tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:8px 0}.workspace #tabs button{grid-column:span 2;white-space:normal;padding:8px 5px}.workspace #tabs button:nth-child(n+4){grid-column:span 3}
+ .cfp-progress{padding:9px;gap:8px}.cfp-progress strong{font-size:12px}.cfp-progress button{max-width:112px}
+ .cfp-round-shortcuts{gap:4px}.cfp-round-shortcuts button{font-size:11px;overflow-wrap:anywhere}
+ .cfp-savebar .cfp-save-actions{width:100%}.cfp-savebar .cfp-save-actions button{flex:1;white-space:nowrap}
+ #bracketSave.cfp-savebar{padding:10px;bottom:4px}.cfp-save-copy{width:100%}.cfp-save-copy small{line-height:1.4}
+ .cfp-leaderboard th,.cfp-leaderboard td{padding:10px 4px}.cfp-leaderboard thead th{font-size:11px}.cfp-leader-name{font-size:13px}.cfp-leaderboard [data-player-bracket]{font-size:11px;padding:8px;max-width:100%}
+ .cfp-field-countdown{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;text-align:left;padding:10px 12px}.cfp-field-countdown strong{font-size:12px}.cfp-field-countdown b{font-size:16px;margin:0;white-space:nowrap}
+}
+.cfp-field-countdown details{grid-column:1/-1;text-align:left;font-size:12px;margin-top:3px}.cfp-field-countdown summary{cursor:pointer;min-height:32px;align-content:center;color:#c4d2dc}.cfp-field-countdown details p{font-size:12px}
+@media(min-width:601px){.cfp-field-countdown{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:12px;text-align:left}.cfp-field-countdown details{grid-column:auto;justify-self:end;margin:0}.cfp-field-countdown details[open]{grid-column:1/-1;justify-self:stretch}}
