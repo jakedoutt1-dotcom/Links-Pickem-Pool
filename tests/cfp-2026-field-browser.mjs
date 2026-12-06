@@ -10,16 +10,17 @@ const {chromium}=createRequire(import.meta.url)('playwright'),root=resolve('publ
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{for(const width of [390,1280]){
  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];let saved=null;
- const state={pool:26,season:2026,player:'Cowboy',admin:false,available:true,access:{unlocked:true},playerCount:13,entryCount:0,players:[],entrants:[],games,bracket:{config:{...field,revision:1},locked:false,entry:null,standings:bracketStandings(['Cowboy'],[],field.teams,games,false),shared:[]}};
+ const state={pool:26,season:2026,player:'Cowboy',admin:false,available:true,access:{unlocked:false},playerCount:13,entryCount:0,players:[],entrants:[],games,bracket:{config:{...field,revision:1},locked:false,entry:null,standings:bracketStandings(['Cowboy'],[],field.teams,games,false),shared:[]}};
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{localStorage.setItem('links-token','fixture-only');localStorage.setItem('links-current-pool',JSON.stringify({id:26,name:'Private playoff pool'}))});
  await page.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());if(u.hostname==='a.espncdn.com'){const id=u.pathname.match(/\/(\d+)\.png$/)?.[1];return id&&existsSync('output/cfp-selection-2026/logos/'+id+'.png')?route.fulfill({path:'output/cfp-selection-2026/logos/'+id+'.png',contentType:'image/png'}):route.abort()}
   if(u.origin!==origin)return route.abort();
-  if(u.pathname.endsWith('/api/cfp')){if(req.method()==='POST'){saved=JSON.parse(req.postData());assert.equal(saved.action,'bracketSave');state.bracket.entry={...saved,player:'Cowboy',submitted:saved.submit,version:1};return route.fulfill({json:{ok:true}})}return route.fulfill({json:state})}
+  if(u.pathname.endsWith('/api/cfp')){if(req.method()==='POST'){if(!state.access.unlocked)return route.fulfill({status:403,json:{code:'PICKS_ACCESS_LOCKED',error:'Contact your pool admin to unlock saving your playoff picks.'}});saved=JSON.parse(req.postData());assert.equal(saved.action,'bracketSave');state.bracket.entry={...saved,player:'Cowboy',submitted:saved.submit,version:1};return route.fulfill({json:{ok:true}})}return route.fulfill({json:state})}
   if(u.pathname.includes('/api/'))return route.fulfill({json:{}});
   const file=resolve(root,'.'+decodeURIComponent(u.pathname));return existsSync(file)?route.fulfill({body:readFileSync(file),contentType:({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'}[extname(file)]||'application/octet-stream')}):route.fulfill({status:404,body:''});
  });
+ await page.clock.install();
  await page.goto(origin+'/new-build/cfp.html?pool=26');await page.locator('[data-slot=r8]').waitFor();
  assert.equal(await page.locator('#fieldCountdown').count(),0);assert.equal(await page.locator('#cfpContenders li').count(),12);assert.match(await page.locator('.cfp-hero-art').getAttribute('src'),/cfp-official-field-2026-v1/);
  await page.waitForFunction(()=>[...document.querySelectorAll('#content .teams img,#cfpContenders img,.cfp-hero-art')].every(img=>img.complete&&img.naturalWidth>0));
@@ -28,6 +29,17 @@ try{for(const width of [390,1280]){
  for(const [slot,names]of Object.entries(pairs))for(const name of names)assert((await page.locator('[data-slot='+slot+']').innerText()).includes(name));
  await page.getByRole('button',{name:'Live scores',exact:true}).click();await page.getByRole('heading',{name:'Official first-round matchups',exact:true}).waitFor();assert.equal(await page.locator('#content .cfp-entry').count(),4);assert.doesNotMatch(await page.locator('#content').innerText(),/TBD/);await page.getByRole('button',{name:'Full bracket',exact:true}).click();
  mkdirSync('output/cfp-selection-2026/browser',{recursive:true});await page.screenshot({path:'output/cfp-selection-2026/browser/official-'+width+'.png'});
+ assert.equal(await page.locator('#cfpAccessNotice').isVisible(),false,'No popup interrupts choosing teams');
+ await page.locator('[data-slot=r8] [data-pick="252"]').click();
+ await page.getByRole('button',{name:'Save draft',exact:true}).click();
+ await page.getByRole('dialog',{name:'Unlock to save your picks'}).waitFor();
+ assert.equal(saved,null,'Admin access still gates draft saves');
+ assert.equal(await page.getByRole('button',{name:'Keep picking',exact:true}).evaluate(el=>el===document.activeElement),true);
+ mkdirSync('output/cfp-selection-2026/browser',{recursive:true});await page.screenshot({path:'output/cfp-selection-2026/browser/unlock-'+width+'.png'});
+ await page.keyboard.press('Escape');
+ await page.clock.fastForward(61000);
+ assert.equal(await page.locator('[data-slot=r8] [data-pick="252"]').getAttribute('aria-pressed'),'true','Background refresh preserves unsaved locked-access choices');
+ assert.equal(await page.locator('[data-slot=r8] [data-pick="84"]').isEnabled(),true);
  const colors=['rgb(105, 185, 255)','rgb(140, 244, 141)','rgb(209, 139, 255)','rgb(255, 213, 107)'];
  async function checkHighlight(slot){
   const chosen=page.locator('[data-slot='+slot.id+'] [data-pick][aria-pressed=true]');
@@ -37,7 +49,13 @@ try{for(const width of [390,1280]){
   assert.equal(await page.locator('[data-slot='+slot.id+']').evaluate(el=>getComputedStyle(el).outlineStyle),'none','The matchup card itself is not selected');
  }
  for(const slot of SLOTS){await page.locator('[data-slot='+slot.id+'] [data-pick] img').first().click();await checkHighlight(slot)}
- await page.locator('#championshipGuess').fill('52');await page.locator('#championshipWinnerGuess').fill('28');await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();assert.equal(Object.keys(saved.picks).length,11);assert.equal(saved.pool,'26');
+ await page.locator('#championshipGuess').fill('52');await page.locator('#championshipWinnerGuess').fill('28');
+ await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();await page.getByRole('dialog',{name:'Unlock to save your picks'}).waitFor();assert.equal(saved,null,'Locked players cannot submit');
+ await page.getByRole('button',{name:'Keep picking',exact:true}).click();
+ for(const slot of SLOTS)await checkHighlight(slot);
+ assert.equal(await page.locator('#championshipGuess').inputValue(),'52');assert.equal(await page.locator('#championshipWinnerGuess').inputValue(),'28');
+ state.access.unlocked=true;
+ await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();assert.equal(Object.keys(saved.picks).length,11);assert.equal(saved.pool,'26');
  await page.reload();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();
  for(const slot of SLOTS)await checkHighlight(slot);
  await page.locator('[data-slot=r8] [aria-pressed=true]').click();assert.equal(await page.getByText('Your picks are saved and entered.',{exact:true}).count(),1,'Retapping a selected team keeps the entered bracket saved');

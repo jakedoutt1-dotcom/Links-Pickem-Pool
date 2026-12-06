@@ -56,7 +56,7 @@ export async function onRequest({request,env}){try{
  if(hosted.hosted&&!actor.viewOnly)await db.prepare('INSERT INTO links_cfp_access VALUES(?,?,?,1,?) ON CONFLICT(pool_id,season,player) DO UPDATE SET unlocked=1,updated_at=excluded.updated_at').bind(pool,season,member.name,new Date().toISOString()).run();
  const accessRow=await db.prepare('SELECT unlocked FROM links_cfp_access WHERE pool_id=? AND season=? AND player=?').bind(pool,season,member.name).first(),unlocked=accessRow?.unlocked===1;
  if(post&&['pick','bracketSave'].includes(b.action)&&actor.viewOnly)throw fail('Join with your LINKS account to enter your own bracket.',403);
- if(post&&['pick','bracketSave'].includes(b.action)&&!unlocked)throw fail('Your commissioner needs to unlock your playoff picks.',403);
+ if(post&&['pick','bracketSave'].includes(b.action)&&!unlocked)throw Object.assign(fail('Contact your pool admin to unlock saving your playoff picks.',403),{code:'PICKS_ACCESS_LOCKED'});
  if(!post&&b.counts==='1'){
   const members=await poolRoster(db,pool,hosted.hosted),players=members.map(({name})=>({name}));
   let entries=[];try{entries=(await db.prepare('SELECT player FROM links_cfp_brackets WHERE pool_id=? AND season=? AND submitted=1').bind(pool,season).all()).results||[]}catch(e){if(!/no such table/i.test(String(e)))throw e}
@@ -94,4 +94,4 @@ export async function onRequest({request,env}){try{
  const access={unlocked};
  if(actor.role==='admin')access.players=(await db.prepare('SELECT p.name,COALESCE(a.unlocked,0) AS unlocked FROM pool_players p LEFT JOIN links_cfp_access a ON a.pool_id=p.pool_id AND a.season=? AND a.player=p.name WHERE p.pool_id=? AND (?=0 OR EXISTS(SELECT 1 FROM links_hosted_cfp_members m WHERE m.pool_id=p.pool_id AND m.player=p.name)) ORDER BY p.name').bind(season,pool,hosted.hosted?1:0).all()).results.map(p=>({name:p.name,unlocked:!!p.unlocked}));
  return json({playerCount:roster.length,entryCount:entrants.length,players,entrants,hostView:!!actor.viewOnly,access,bracket,pool,season,player:member.name,admin:actor.role==='admin',settings:{bonus:!!settings.bonus,totals:!!settings.totals,revision:settings.revision,locked:picks.length>0},games,picks:Object.fromEntries(picks.filter(p=>p.player===member.name).map(p=>[p.event_id,p])),shared:picks.filter(p=>games.some(g=>g.id===p.event_id&&pickClosed(g)&&!g.tbd)),standings:gradePlayoff(roster,picks,games),bonusUsed:picks.filter(p=>p.player===member.name).reduce((n,p)=>n+p.bonus,0),warning,available:!warning});
- }catch(error){return json({error:error.status?error.message:'College playoff service is unavailable. Saved picks are unchanged.'},error.status||503)}}
+ }catch(error){return json({...(error.code==='PICKS_ACCESS_LOCKED'?{code:error.code}:{}),error:error.status?error.message:'College playoff service is unavailable. Saved picks are unchanged.'},error.status||503)}}

@@ -1,6 +1,6 @@
 import {playoffNavigation} from './cfp-navigation.mjs?v=hosted-closed1';
 import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=hosted-closed1';
-import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=team-highlight1';
+import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=access-draft1';
 import {SLOTS,participants,BRACKET_RULES,bracketStandings,cleanBracket} from './cfp-bracket-core.mjs?v=pool-return1';
 import {cfpSeason} from './cfp-core.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +19,7 @@ function fixture(){
 }
 async function api(body,counts=false){
  if(demo){if(body?.action==='bracketSave'){demoEntry={player:'You',picks:structuredClone(body.picks),guess:body.guess,winningGuess:body.winningGuess,submitted:body.submit,version:(demoEntry?.version||0)+1};try{localStorage.setItem(practiceKey,JSON.stringify({date:demoSnapshot.date,entry:demoEntry}))}catch{throw Error('Your browser could not save this practice bracket. Check its storage settings.')}return {ok:true}}throw Error('Setup changes are disabled in the demo.');}
- const r=await fetch('./api/cfp?'+new URLSearchParams({pool,season,...(counts?{counts:1}:{})}),{method:body?'POST':'GET',headers:hostedMode?eventHeaders():{Authorization:'Bearer '+token(),'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),...(body?{body:JSON.stringify({pool,season,...body})}:{})}),j=await r.json();if(!r.ok)throw Error(j.error||'Unable to complete this request.');return j;
+ const r=await fetch('./api/cfp?'+new URLSearchParams({pool,season,...(counts?{counts:1}:{})}),{method:body?'POST':'GET',headers:hostedMode?eventHeaders():{Authorization:'Bearer '+token(),'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),...(body?{body:JSON.stringify({pool,season,...body})}:{})}),j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Unable to complete this request.'),{code:j.code});return j;
 }
 function renderCounts(data){
  if(demo)return;
@@ -59,7 +59,7 @@ function render(){
   });
  }
  if(view==='player-bracket'){mountSharedBracket({root:$('content'),data,player:bracketPlayer,showBracket:showPlayerBracket,onBack:()=>{view='standings';render()}});return;}
- if(mountBracket({root:$('content'),data,view,api,reload:load,demo,showBracket:showPlayerBracket,navigation:playoffNavigation(q,{pool,season}),showPicks:player=>{view='compare';$('content')._comparePlayer=player;render();}}))return;
+ if(mountBracket({root:$('content'),data,view,api,reload:load,demo,notifyAccessLocked:()=>{if(!$('cfpAccessNotice').open)$('cfpAccessNotice').showModal()},showBracket:showPlayerBracket,navigation:playoffNavigation(q,{pool,season}),showPicks:player=>{view='compare';$('content')._comparePlayer=player;render();}}))return;
  if(!demo&&!data.bracket?.config){$('content').innerHTML='<h2>Waiting for the official lineup</h2><p>The confirmed teams and schedule will appear automatically.</p>';return;}
  if(!demo&&data.games.some(g=>/first round/i.test(g.title)&&g.tbd)){
   const teams=data.bracket.config.teams;
@@ -83,4 +83,4 @@ $('refresh').onclick=()=>{if(discardEdits())void load()};$('season').onchange=()
 if(hostedMode)void mountHostedEvent($('hostedEvent'),async event=>{pool=event.id;season=event.season;selected={name:event.name};$('season').value=season;$('season').disabled=true;await load()});else if(demo||(pool&&token()))void load();else $('message').innerHTML='Sign in through <a href="./control-center.html">your Locker Room</a>, or <a href="'+esc(playoffNavigation(q,{pool,season}).practiceHref)+'">try the demo</a>.';
 const timer=setInterval(()=>{if(!demo&&data?.bracket?.config&&Date.now()>=Date.parse(data.bracket.config.deadline)){data.bracket.locked=true;$('content').querySelectorAll('#bracketSave button,#bracketSave input,#championshipGuess,#championshipWinnerGuess,[data-slot] button,[data-slot] select').forEach(b=>b.disabled=true);const note=$('bracketStatus');if(note&&view!=='player-bracket')note.textContent='The entire bracket is locked. No more edits can be saved.';$('content')._bracketHasChanges=()=>false;const saveCopy=$('content').querySelector('.cfp-save-copy small');if(saveCopy)saveCopy.textContent='The bracket is locked.';}},1000);
 const countTimer=setInterval(()=>{if(!demo&&data&&!busy&&!document.hidden)void api(null,true).then(renderCounts).catch(()=>{})},30000);window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(countTimer)},{once:true});
-const refreshTimer=setInterval(()=>{if(!document.hidden&&!busy&&data&&(['scores','standings','compare','player-bracket'].includes(view)||!data?.bracket?.config||data?.access?.unlocked===false))void load()},60000);window.addEventListener('pagehide',e=>{if(!e.persisted){clearInterval(timer);clearInterval(refreshTimer)}},{once:true});
+const refreshTimer=setInterval(()=>{if(!document.hidden&&!busy&&data&&!$('content')._bracketHasChanges?.()&&(['scores','standings','compare','player-bracket'].includes(view)||!data?.bracket?.config||data?.access?.unlocked===false))void load()},60000);window.addEventListener('pagehide',e=>{if(!e.persisted){clearInterval(timer);clearInterval(refreshTimer)}},{once:true});
