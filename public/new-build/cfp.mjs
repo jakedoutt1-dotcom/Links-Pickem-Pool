@@ -66,7 +66,7 @@ function render(){
  const deadline=data.bracket?.config?.deadline;
  $('cfpDeadline').hidden=demo||!deadline;
  $('cfpDeadline').textContent=deadline?(data.bracket.locked?'Bracket closed · ':'Picks close: ')+new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).format(new Date(deadline))+' Central':'';
- const venmo=!demo&&!hostedMode&&venmoLink(data.poolLinks?.venmo);
+ const venmo=!demo&&!hostedMode&&venmoLink(data.poolLinks?.venmo||(Number(pool)===26?'@demeza':''));
  $('cfpVenmo').hidden=!venmo;
  const venmoAnchor=$('cfpVenmo').querySelector('a');venmoAnchor.removeAttribute('href');venmoAnchor.textContent='';
  if(venmo){venmoAnchor.href=venmo.href;venmoAnchor.textContent='Open in Venmo · @'+venmo.handle;}

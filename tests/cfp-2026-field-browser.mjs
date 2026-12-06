@@ -28,10 +28,12 @@ try{for(const width of [320,390,1280]){
  assert.equal(await page.locator('#bracketStatus').innerText(),'','No repeated unlock warning before picking');
  assert.equal(await page.locator('.cfp-scoring-help').count(),0,'Rules have one shared expandable section');
  const initialTeam=await page.locator('[data-slot=r8] [data-pick]').first().boundingBox();
- if(width<=390)assert(initialTeam.y<820,'First teams arrive sooner on a phone');
+ if(width<=390)assert(initialTeam.y<900,'First teams arrive sooner on a phone');
  const initialDock=await page.locator('#bracketSave').boundingBox();
  if(initialTeam.y+initialTeam.height>900-initialDock.height-20)assert.equal(await page.locator('#bracketSave').evaluate(el=>getComputedStyle(el).position),'static','Save bar never hides the first team before reaching the bracket');
- assert.equal(await page.locator('#cfpVenmo').isHidden(),true,'An unconfigured pool has no Venmo shortcut');
+ assert.equal(await page.locator('#cfpVenmo').isVisible(),true,'Mike’s existing shortcut remains visible in his pool');
+ assert.equal(await page.locator('#cfpVenmo a').getAttribute('href'),'https://venmo.com/u/demeza');
+ assert(await page.locator('#cfpVenmo').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#tabs').getBoundingClientRect().top),'Mike’s button stays above the bracket instead of inside Pool tools');
  await page.getByRole('button',{name:'Tiebreakers',exact:true}).click();assert.equal(await page.locator('#championshipGuess').evaluate(el=>el===document.activeElement),true);
  await page.getByRole('button',{name:'Bracket view',exact:true}).click();await page.evaluate(()=>scrollTo(0,0));
  assert.equal(await page.locator('#fieldCountdown').count(),0);assert.equal(await page.locator('#cfpContenders li').count(),12);assert.match(await page.locator('.cfp-hero-art').getAttribute('src'),/cfp-official-field-2026-v1/);

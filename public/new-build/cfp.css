@@ -256,3 +256,5 @@
  .cfp-page .cfp-hero{grid-template-columns:96px minmax(0,1fr);gap:10px;padding:8px}
  .cfp-page .cfp-hero-copy h1{font-size:18px}
 }
+
+#cfpVenmo{margin:8px 0 10px}
