@@ -1,6 +1,5 @@
 import {playoffNavigation} from './cfp-navigation.mjs?v=hosted-closed1';
 import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=hosted-closed1';
-import {HOSTED_CFP_OPEN} from './hosted-cfp-status.mjs';
 import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=easy-bracket1';
 import {SLOTS,participants,BRACKET_RULES,bracketStandings,cleanBracket} from './cfp-bracket-core.mjs?v=pool-return1';
 import {cfpSeason} from './cfp-core.mjs';
@@ -62,6 +61,10 @@ function render(){
  if(view==='player-bracket'){mountSharedBracket({root:$('content'),data,player:bracketPlayer,showBracket:showPlayerBracket,onBack:()=>{view='standings';render()}});return;}
  if(mountBracket({root:$('content'),data,view,api,reload:load,demo,showBracket:showPlayerBracket,navigation:playoffNavigation(q,{pool,season}),showPicks:player=>{view='compare';$('content')._comparePlayer=player;render();}}))return;
  if(!demo&&!data.bracket?.config){$('content').innerHTML='<h2>Waiting for the official lineup</h2><p>The confirmed teams and schedule will appear automatically.</p>';return;}
+ if(!demo&&data.games.some(g=>/first round/i.test(g.title)&&g.tbd)){
+  const teams=data.bracket.config.teams;
+  $('content').innerHTML='<h2>Official first-round matchups</h2><p>The teams are confirmed. Individual kickoff assignments are updating.</p>'+SLOTS.filter(s=>s.round===0).map(s=>'<article class="cfp-entry"><h3>'+s.from.map(seed=>{const t=teams.find(t=>t.seed===seed);return '<img src="'+esc(t.logo)+'" alt="" width="28" height="28" style="background:white;border-radius:5px;padding:2px;object-fit:contain;vertical-align:middle"> #'+seed+' '+esc(t.name)}).join(' vs. ')+'</h3></article>').join('');return;
+ }
  $('content').innerHTML='<h2>'+(demo?'Simulated playoff results':'Official playoff results')+'</h2>'+(data.games.length?data.games.map(g=>'<article class="cfp-entry"><h3>'+esc(g.title)+'</h3><p>'+esc(g.away.name)+' '+esc(g.away.score??'')+' vs. '+esc(g.home.name)+' '+esc(g.home.score??'')+'</p><p>'+esc(g.status)+' · '+(demo?'Practice matchup':esc(new Date(g.start).toLocaleString()))+'</p></article>').join(''):'<p>No playoff schedule is posted yet.</p>')+(demo?'<button id="demoResults">'+(demoFinal?'Reset demo results':'Simulate final results')+'</button>':'');
  if($('demoResults'))$('demoResults').onclick=()=>{demoFinal=!demoFinal;void load()};
 }
@@ -81,15 +84,3 @@ if(hostedMode)void mountHostedEvent($('hostedEvent'),async event=>{pool=event.id
 const timer=setInterval(()=>{if(!demo&&data?.bracket?.config&&Date.now()>=Date.parse(data.bracket.config.deadline)){data.bracket.locked=true;$('content').querySelectorAll('#bracketSave button,#bracketSave input,#championshipGuess,#championshipWinnerGuess,[data-slot] button,[data-slot] select').forEach(b=>b.disabled=true);const note=$('bracketStatus');if(note&&view!=='player-bracket')note.textContent='The entire bracket is locked. No more edits can be saved.';$('content')._bracketHasChanges=()=>false;const saveCopy=$('content').querySelector('.cfp-save-copy small');if(saveCopy)saveCopy.textContent='The bracket is locked.';}},1000);
 const countTimer=setInterval(()=>{if(!demo&&data&&!busy&&!document.hidden)void api(null,true).then(renderCounts).catch(()=>{})},30000);window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(countTimer)},{once:true});
 const refreshTimer=setInterval(()=>{if(!document.hidden&&!busy&&data&&(['scores','standings','compare','player-bracket'].includes(view)||!data?.bracket?.config||data?.access?.unlocked===false))void load()},60000);window.addEventListener('pagehide',e=>{if(!e.persisted){clearInterval(timer);clearInterval(refreshTimer)}},{once:true});
-
-// Official Selection Day broadcast start; this is not the bracket entry deadline.
-function updateFieldCountdown(){
- const el=$('fieldCountdown');if(!el)return;
- el.hidden=(hostedMode&&!HOSTED_CFP_OPEN)||season!==2026||(!demo&&!!data?.bracket?.config);if(el.hidden)return;
- const left=Date.parse('2026-12-06T12:00:00-05:00')-Date.now();
- const label=$('fieldCountdownClock');if(left<=0){label.textContent=left>-10800000?'Selection show is underway — awaiting the official field':'Awaiting the confirmed official field';return;}
- const seconds=Math.floor(left/1000),days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);
- label.textContent=days+'d '+hours+'h '+minutes+'m '+seconds%60+'s';
-}
-updateFieldCountdown();const fieldCountdownTimer=setInterval(updateFieldCountdown,1000);
-window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(fieldCountdownTimer)},{once:true});

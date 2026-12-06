@@ -6,6 +6,7 @@ import {onRequest} from '../functions/new-build/api/cfp.js';
 import {cfpSeason,normalizePlayoff} from '../public/new-build/cfp-core.mjs';
 import {SLOTS,cleanBracket,validateBracket,bracketStandings,bracketResults,participants} from '../public/new-build/cfp-bracket-core.mjs';
 import {officialField} from '../functions/lib/cfp-auto-field.js';
+import {readFileSync} from 'node:fs';
 test('Full CFP bracket: official seeds, atomic entry, privacy, stale saves, full lock and tiebreaker',async()=>{
  let ready=false;const {db}=fixture(),old=globalThis.fetch,year=cfpSeason()+1,f=playoffFixture(year);db.raw.exec("INSERT INTO pool_active_games VALUES(1,'cfp',0,1,'2026-01-01')");globalThis.fetch=async()=>Response.json({events:ready?f.events:[]});
  const call=async(body=null,token='alice')=>{const r=await onRequest({env:{DB:db},request:new Request('https://test/new-build/api/cfp?pool=1&season='+year,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,Origin:'https://test'},...(body?{body:JSON.stringify({pool:1,season:year,...body})}:{})})});return {status:r.status,...await r.json()}};
@@ -52,6 +53,35 @@ test('Automatic field rejects weekly projections, missing teams, duplicate seeds
  const field=officialField(unseeded,2026,poll,now);assert.equal(field.teams.length,12);assert.equal(field.teams[11].id,'12');assert.equal(field.teams[11].rank,20,'A qualifying team outside the ranked top 12 retains its official seed');
  const mismatch=structuredClone(unseeded);[mismatch[0].home,mismatch[0].away]=[mismatch[0].away,mismatch[0].home];assert.equal(officialField(mismatch,2026,poll,now),null,'Published host/visitor pairings must corroborate seeds');
  const duplicate=structuredClone(poll);duplicate.ranks[1].current=1;assert.equal(officialField(unseeded,2026,duplicate,now),null);
+});
+
+test('Final ESPN CFP Seedings open the complete bracket while matchup placeholders catch up',()=>{
+ const {poll,games}=JSON.parse(readFileSync(new URL('./fixtures/cfp-2026-seedings.json',import.meta.url),'utf8'));
+ const now=Date.parse('2026-12-06T17:45Z'),field=officialField(games,2026,poll,now);
+ assert.equal(field.teams.length,12);assert.equal(field.deadline,'2026-12-19T01:00Z');
+ assert.deepEqual(field.teams.map(t=>t.id),['61','254','87','154','251','2633','2390','252','84','2641','2294','68']);
+ assert.equal(field.teams[0].name,'Georgia');assert.equal(field.teams[11].name,'Boise State');assert.equal(field.teams[11].record,'11-2');assert.equal(field.teams[11].rank,null,'A seed is not an invented top-25 rank');
+ const early=Date.parse('2026-12-06T16:59Z');assert.equal(officialField(games,2026,poll,early),null);
+ for(const invalid of [{...poll,type:'ap'},{...poll,date:'2026-12-01T08:00Z'},{...poll,season:{year:2025}},{...poll,ranks:poll.ranks.slice(0,11)},{...poll,name:'Projected CFP Seedings'}])assert.equal(officialField(games,2026,invalid,now),null);
+ const duplicate=structuredClone(poll);duplicate.ranks[11].team.id=duplicate.ranks[0].team.id;assert.equal(officialField(games,2026,duplicate,now),null);
+ const bad=structuredClone(games);bad[0].tbd=false;bad[0].home={id:'61',name:'Georgia'};bad[0].away={id:'254',name:'Utah'};assert.equal(officialField(bad,2026,poll,now),null,'A contradictory posted matchup must prevent an import');
+ const unknown=structuredClone(games);unknown[0].start='TBD';assert.equal(officialField(unknown,2026,poll,now),null,'Never invent the lock deadline');
+});
+
+test('Seedings-format import preserves commissioner access, revisions, saved picks and private entries',async()=>{
+ const {poll,games}=JSON.parse(readFileSync(new URL('./fixtures/cfp-2026-seedings.json',import.meta.url),'utf8'));
+ const {db}=fixture(),old=globalThis.fetch,oldNow=Date.now;db.raw.exec("INSERT INTO pool_active_games VALUES(1,'cfp',0,1,'2026-01-01')");Date.now=()=>Date.parse('2026-12-06T17:45Z');
+ const events=games.map(g=>({id:g.id,date:g.start,season:{type:3},competitions:[{notes:[{headline:g.title}],status:{type:{state:'pre'}},competitors:[{homeAway:'home',team:{id:'-1',displayName:'TBD'}},{homeAway:'away',team:{id:'-2',displayName:'TBD'}}]}]}));
+ globalThis.fetch=async url=>Response.json(String(url).includes('/rankings')?{rankings:[poll]}:{events});
+ const call=async(body=null,token='alice')=>{const r=await onRequest({env:{DB:db},request:new Request('https://test/new-build/api/cfp?pool=1&season=2026',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token},...(body?{body:JSON.stringify({pool:1,season:2026,...body})}:{})})});return {status:r.status,...await r.json()}};
+ try{
+  const state=await call();assert.equal(state.status,200);assert.equal(state.bracket.config.teams.length,12);assert.equal(state.bracket.locked,false);assert.equal(state.access.unlocked,false);
+  const picks={};for(const slot of SLOTS)picks[slot.id]={team:participants(slot,picks,state.bracket.config.teams)[0]};
+  const save={action:'bracketSave',picks,guess:52,winningGuess:28,submit:true,version:0,revision:1};assert.equal((await call(save)).status,403);
+  assert.equal((await call({action:'playerAccess',player:'Alice',unlocked:true},'admin')).status,200);assert.equal((await call(save)).status,200);
+  const reloaded=await call();assert.deepEqual(reloaded.bracket.entry.picks,picks);assert.equal(reloaded.bracket.entry.version,1);assert.equal(reloaded.bracket.config.revision,1);assert.deepEqual(reloaded.bracket.shared,[]);
+  assert.equal((await call({action:'bracketSetup',official:true,teams:[]} ,'admin')).status,409);
+ }finally{globalThis.fetch=old;Date.now=oldNow;db.raw.close()}
 });
 test('A regular player opens an unseeded schedule from the final CFP poll with no admin action',async()=>{
  const {db}=fixture(),old=globalThis.fetch,oldNow=Date.now,f=playoffFixture(2026);for(const e of f.events)for(const t of e.competitions[0].competitors)delete t.seed;

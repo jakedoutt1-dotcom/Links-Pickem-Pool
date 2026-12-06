@@ -1,0 +1,36 @@
+import {createRequire} from 'node:module';
+import {readFileSync,existsSync,mkdirSync} from 'node:fs';
+import {resolve,extname} from 'node:path';
+import assert from 'node:assert/strict';
+import {officialField} from '../functions/lib/cfp-auto-field.js';
+import {SLOTS,bracketStandings} from '../public/new-build/cfp-bracket-core.mjs';
+const {poll,games}=JSON.parse(readFileSync(new URL('./fixtures/cfp-2026-seedings.json',import.meta.url),'utf8'));
+const field=officialField(games,2026,poll,Date.parse('2026-12-06T18:00Z'));
+const {chromium}=createRequire(import.meta.url)('playwright'),root=resolve('public'),origin='https://cfp-final.test';
+const browser=await chromium.launch({channel:'msedge',headless:true});
+try{for(const width of [390,1280]){
+ const page=await browser.newPage({viewport:{width,height:900}}),errors=[];let saved=null;
+ const state={pool:26,season:2026,player:'Cowboy',admin:false,available:true,access:{unlocked:true},playerCount:13,entryCount:0,players:[],entrants:[],games,bracket:{config:{...field,revision:1},locked:false,entry:null,standings:bracketStandings(['Cowboy'],[],field.teams,games,false),shared:[]}};
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{localStorage.setItem('links-token','fixture-only');localStorage.setItem('links-current-pool',JSON.stringify({id:26,name:'Private playoff pool'}))});
+ await page.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());if(u.hostname==='a.espncdn.com'){const id=u.pathname.match(/\/(\d+)\.png$/)?.[1];return id&&existsSync('output/cfp-selection-2026/logos/'+id+'.png')?route.fulfill({path:'output/cfp-selection-2026/logos/'+id+'.png',contentType:'image/png'}):route.abort()}
+  if(u.origin!==origin)return route.abort();
+  if(u.pathname.endsWith('/api/cfp')){if(req.method()==='POST'){saved=JSON.parse(req.postData());assert.equal(saved.action,'bracketSave');state.bracket.entry={...saved,player:'Cowboy',submitted:saved.submit,version:1};return route.fulfill({json:{ok:true}})}return route.fulfill({json:state})}
+  if(u.pathname.includes('/api/'))return route.fulfill({json:{}});
+  const file=resolve(root,'.'+decodeURIComponent(u.pathname));return existsSync(file)?route.fulfill({body:readFileSync(file),contentType:({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'}[extname(file)]||'application/octet-stream')}):route.fulfill({status:404,body:''});
+ });
+ await page.goto(origin+'/new-build/cfp.html?pool=26');await page.locator('[data-slot=r8]').waitFor();
+ assert.equal(await page.locator('#fieldCountdown').count(),0);assert.equal(await page.locator('#cfpContenders li').count(),12);assert.match(await page.locator('.cfp-hero-art').getAttribute('src'),/cfp-official-field-2026-v1/);
+ await page.waitForFunction(()=>[...document.querySelectorAll('#content .teams img,#cfpContenders img,.cfp-hero-art')].every(img=>img.complete&&img.naturalWidth>0));
+ for(const t of field.teams){const row=page.locator('#cfpContenders li').filter({has:page.locator('img[src="'+t.logo+'"]')});assert.match(await row.innerText(),new RegExp(t.record));assert.equal(await row.count(),1)}
+ const pairs={r8:['BYU','Indiana'],r5:['Texas','Boise State'],r7:['Miami','Texas Tech'],r6:['Tennessee','Iowa']};
+ for(const [slot,names]of Object.entries(pairs))for(const name of names)assert((await page.locator('[data-slot='+slot+']').innerText()).includes(name));
+ await page.getByRole('button',{name:'Live scores',exact:true}).click();await page.getByRole('heading',{name:'Official first-round matchups',exact:true}).waitFor();assert.equal(await page.locator('#content .cfp-entry').count(),4);assert.doesNotMatch(await page.locator('#content').innerText(),/TBD/);await page.getByRole('button',{name:'Full bracket',exact:true}).click();
+ mkdirSync('output/cfp-selection-2026/browser',{recursive:true});await page.screenshot({path:'output/cfp-selection-2026/browser/official-'+width+'.png'});
+ for(const slot of SLOTS)await page.locator('[data-slot='+slot.id+'] [data-pick]').first().click();
+ await page.locator('#championshipGuess').fill('52');await page.locator('#championshipWinnerGuess').fill('28');await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();assert.equal(Object.keys(saved.picks).length,11);assert.equal(saved.pool,'26');
+ await page.locator('[data-jump-round="3"]').click();
+ await page.screenshot({path:'output/cfp-selection-2026/browser/championship-'+width+'.png'});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await page.close();console.log('PASS '+width+'px actual 2026 seeds, names, records, loaded logos, official pairs and all-11-pick submission');
+}}finally{await browser.close()}

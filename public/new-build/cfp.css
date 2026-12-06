@@ -134,7 +134,7 @@
 .cfp-game-label span{font-weight:400;white-space:nowrap}
 .cfp-board-viewport .teams{margin:0;gap:8px}
 .cfp-board-viewport .teams button[data-pick]{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:70px;padding:10px;text-align:left}
-.cfp-board-viewport .teams button[data-pick] img{width:32px;height:32px;flex:0 0 32px}
+.cfp-board-viewport .teams button[data-pick] img{width:32px;height:32px;flex:0 0 32px;background:#fff;border-radius:5px;padding:2px;object-fit:contain}
 .cfp-board-viewport .teams button .cfp-team-copy{display:block;flex:1;min-width:0}
 .cfp-board-viewport .teams button[data-pick] b{display:block;font-size:15px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .cfp-board-viewport .teams button[data-pick] small{display:block;margin-top:4px;font-size:11px;line-height:1.3;color:#c3d1d9}

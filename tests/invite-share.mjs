@@ -20,10 +20,10 @@ for(const key of ['qr','invite']){
  const response=await invitePreview(new Request(url),new Response('<html><head><title>Join a pool</title></head><body>Join form</body></html>',{headers:{'Content-Type':'text/html'}}));
  const html=await response.text();
  assert(html.includes('property="og:title" content="Join College Football Playoff Pick’em on LINKS"'));
- assert(html.includes('property="og:image" content="'+base+'assets/cfp-bracket-card-v2.png"'));
+ assert(html.includes('property="og:image" content="'+base+'assets/cfp-official-field-2026-v1.png"'));
  assert(html.includes('name="twitter:card" content="summary_large_image"'));
  assert(html.includes(key+'=abcdefghij&amp;game=cfp'));assert(!html.includes('SECRET'));assert(!html.includes('PRIVATE'));
- assert(existsSync(new URL('../public/new-build/assets/cfp-bracket-card-v2.png',import.meta.url)));
+ assert(existsSync(new URL('../public/new-build/assets/cfp-official-field-2026-v1.png',import.meta.url)));
  assert(html.includes('<body>Join form</body>'));
 }
 console.log('PASS public join links, all nine room previews and pool preview, unchanged destination, private data stripped.');

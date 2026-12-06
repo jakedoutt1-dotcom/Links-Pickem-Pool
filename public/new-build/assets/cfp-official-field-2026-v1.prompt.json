@@ -1,0 +1,12 @@
+{
+  "generator": "built-in image_gen",
+  "intent": "Edit approved hero for official 2026-27 field; reuse the same artwork for hero, game card and share preview",
+  "asset": "cfp-official-field-2026-v1.png",
+  "finalField": true,
+  "fieldConfirmedDate": "2026-12-06",
+  "sources": [
+    "https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings",
+    "https://apnews.com/article/b75f0708891943f090ef52d01bd226d0"
+  ],
+  "prompt": "Use case: compositing. Edit target image 1 into final official-field 2026-27 LINKS College Playoff Pick'em promotional artwork. Supporting image 2 is the verified team-logo reference sheet, with all 12 real school identities and seeds. Supporting image 3 is the exact LINKS brand mark. Preserve the premium navy/gold stadium, turf, floodlights, trophy at right, crowned chrome LINKS mark, large COLLEGE PLAYOFF PICK'EM title and wide landscape composition. Replace all old school identities with ONLY these twelve final seeds, each logo exactly once in an initial team slot. Four blue first-round pairs outside: LEFT TOP #8 BYU versus #9 Indiana; LEFT BOTTOM #5 Texas versus #12 Boise State; RIGHT TOP #7 Miami versus #10 Texas Tech; RIGHT BOTTOM #6 Tennessee versus #11 Iowa. Green quarterfinal bye-team slots immediately inside: LEFT TOP #1 Georgia; LEFT BOTTOM #4 Wake Forest; RIGHT TOP #2 Utah; RIGHT BOTTOM #3 Notre Dame. Use the precise logos shown on reference sheet 2; Miami is the orange/green U, Indiana is the red interlocked IU, Iowa is the black/gold hawk, Boise State is the blue/orange horse. No Alabama, UCLA or Oregon logos anywhere. The blue pairs connect to their adjacent green quarterfinal matchup; each green matchup includes its bye-team logo and one EMPTY future-winner row. Purple semifinal spaces and gold championship space remain EMPTY: never place any team in future-winner spaces or predict winners. Keep the title large and phone-readable. Exactly 12 team logos, no duplicates, no helmets, people, scores, records, sponsors, entry prices or dates/deadlines. Small seed numerals beside each real team logo aid verification. Use white/light backing where needed so dark school marks remain recognizable. Bottom caption, exact: '2026–27 OFFICIAL FIELD'. Remove 'RANKINGS PREVIEW' and 'FIELD NOT FINAL'. Maintain clear 5% safe margins, full-bleed finished artwork, no UI buttons or screenshot borders."
+}

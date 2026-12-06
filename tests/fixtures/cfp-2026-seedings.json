@@ -1,0 +1,266 @@
+{
+  "source": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings",
+  "observedAt": "2026-12-06T17:44:32.437Z",
+  "poll": {
+    "id": "22",
+    "name": "College Football Playoff Seedings",
+    "shortName": "CFP Seedings",
+    "type": "tournament",
+    "date": "2026-12-06T08:00Z",
+    "season": {
+      "year": 2026
+    },
+    "ranks": [
+      {
+        "current": 1,
+        "recordSummary": "12-1",
+        "team": {
+          "id": "61",
+          "location": "Georgia",
+          "name": "Bulldogs"
+        }
+      },
+      {
+        "current": 2,
+        "recordSummary": "13-0",
+        "team": {
+          "id": "254",
+          "location": "Utah",
+          "name": "Utes"
+        }
+      },
+      {
+        "current": 3,
+        "recordSummary": "11-1",
+        "team": {
+          "id": "87",
+          "location": "Notre Dame",
+          "name": "Fighting Irish"
+        }
+      },
+      {
+        "current": 4,
+        "recordSummary": "12-1",
+        "team": {
+          "id": "154",
+          "location": "Wake Forest",
+          "name": "Demon Deacons"
+        }
+      },
+      {
+        "current": 5,
+        "recordSummary": "10-3",
+        "team": {
+          "id": "251",
+          "location": "Texas",
+          "name": "Longhorns"
+        }
+      },
+      {
+        "current": 6,
+        "recordSummary": "10-2",
+        "team": {
+          "id": "2633",
+          "location": "Tennessee",
+          "name": "Volunteers"
+        }
+      },
+      {
+        "current": 7,
+        "recordSummary": "11-2",
+        "team": {
+          "id": "2390",
+          "location": "Miami",
+          "name": "Hurricanes"
+        }
+      },
+      {
+        "current": 8,
+        "recordSummary": "10-2",
+        "team": {
+          "id": "252",
+          "location": "BYU",
+          "name": "Cougars"
+        }
+      },
+      {
+        "current": 9,
+        "recordSummary": "11-2",
+        "team": {
+          "id": "84",
+          "location": "Indiana",
+          "name": "Hoosiers"
+        }
+      },
+      {
+        "current": 10,
+        "recordSummary": "11-2",
+        "team": {
+          "id": "2641",
+          "location": "Texas Tech",
+          "name": "Red Raiders"
+        }
+      },
+      {
+        "current": 11,
+        "recordSummary": "10-2",
+        "team": {
+          "id": "2294",
+          "location": "Iowa",
+          "name": "Hawkeyes"
+        }
+      },
+      {
+        "current": 12,
+        "recordSummary": "11-2",
+        "team": {
+          "id": "68",
+          "location": "Boise State",
+          "name": "Broncos"
+        }
+      }
+    ]
+  },
+  "games": [
+    {
+      "id": "401874295",
+      "day": "2026-12-18",
+      "start": "2026-12-19T01:00Z",
+      "home": {
+        "id": "-1",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "away": {
+        "id": "-2",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "venue": "",
+      "status": "12/18 - 8:00 PM EST",
+      "live": false,
+      "final": false,
+      "voided": false,
+      "tbd": true,
+      "season": 2026,
+      "winner": null,
+      "title": "College Football Playoff First Round Game",
+      "totalLine": null
+    },
+    {
+      "id": "401874296",
+      "day": "2026-12-19",
+      "start": "2026-12-19T17:00Z",
+      "home": {
+        "id": "-1",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "away": {
+        "id": "-2",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "venue": "",
+      "status": "12/19 - 12:00 PM EST",
+      "live": false,
+      "final": false,
+      "voided": false,
+      "tbd": true,
+      "season": 2026,
+      "winner": null,
+      "title": "College Football Playoff First Round Game",
+      "totalLine": null
+    },
+    {
+      "id": "401874297",
+      "day": "2026-12-19",
+      "start": "2026-12-19T20:30Z",
+      "home": {
+        "id": "-1",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "away": {
+        "id": "-2",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "venue": "",
+      "status": "12/19 - 3:30 PM EST",
+      "live": false,
+      "final": false,
+      "voided": false,
+      "tbd": true,
+      "season": 2026,
+      "winner": null,
+      "title": "College Football Playoff First Round Game",
+      "totalLine": null
+    },
+    {
+      "id": "401874298",
+      "day": "2026-12-19",
+      "start": "2026-12-20T00:30Z",
+      "home": {
+        "id": "-1",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "away": {
+        "id": "-2",
+        "name": "TBD",
+        "abbr": "TBD",
+        "record": "Record unavailable",
+        "score": null,
+        "logo": "",
+        "rank": null,
+        "seed": null
+      },
+      "venue": "",
+      "status": "12/19 - 7:30 PM EST",
+      "live": false,
+      "final": false,
+      "voided": false,
+      "tbd": true,
+      "season": 2026,
+      "winner": null,
+      "title": "College Football Playoff First Round Game",
+      "totalLine": null
+    }
+  ]
+}
