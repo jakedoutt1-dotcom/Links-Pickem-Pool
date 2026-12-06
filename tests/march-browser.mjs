@@ -20,7 +20,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/new-build/march-madness.html?demo=1');
   await page.getByRole('heading',{name:'Your road to the title'}).waitFor();
-  await page.locator('#marchReveal:not([hidden])').waitFor();assert.match(await page.locator('#marchReveal').innerText(),/March 14, 2027/);
+  await page.locator('#marchReveal:not([hidden])').waitFor();await page.locator('#marchReveal summary').click();assert.match(await page.locator('#marchReveal').innerText(),/March 14, 2027/);await page.locator('#marchReveal summary').click();
   assert.equal(await page.locator('.round-column').count(),4);
   assert.equal(await page.locator('.round-title').evaluateAll(nodes=>new Set(nodes.map(n=>getComputedStyle(n).color)).size),4);await page.waitForFunction(()=>document.querySelectorAll('.march-connections path').length===14);const y=await page.locator('[data-match]').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.match,n.getBoundingClientRect().top+n.getBoundingClientRect().height/2])));assert.ok(Math.abs(y['East-2-0']-(y['East-1-0']+y['East-1-1'])/2)<3,'Next round centers between its feeder games');
   assert.equal(await page.locator('[data-game="East-2-0"]:enabled').count(),0);
@@ -47,8 +47,8 @@ try{
   await page.locator('#winningTie').fill('75');
   await page.locator('#tie').fill('148');
   await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();
-  await page.getByRole('heading',{name:'Bracket submitted',exact:true}).waitFor();
-  await page.getByRole('button',{name:'Preview sample results',exact:true}).click();
+  await page.getByRole('heading',{name:'Saved & entered ✓',exact:true}).waitFor();
+  await page.getByText('Bracket tools & results',{exact:true}).click();await page.getByRole('button',{name:'Preview sample results',exact:true}).click();
   await page.getByRole('button',{name:'Pool standings',exact:true}).click();
   assert.equal(await page.locator('tbody tr').count(),1);
   await page.getByRole('button',{name:'View bracket',exact:true}).click();
@@ -64,7 +64,7 @@ try{
   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await phone.locator('[data-game="East-1-0"]').first().click();
   await phone.locator('[data-game="East-1-1"]').first().click();
-  await phone.locator('#roundSelect').selectOption('2');
+  await phone.locator('[data-jump-round="2"]').click();
   await phone.locator('[data-game="East-2-0"]').first().click();
   await phone.getByRole('button',{name:'Bracket view',exact:true}).click();assert.equal(await phone.locator('[data-game="East-2-0"][aria-pressed=true]').count(),1);await phone.screenshot({path:resolve(output,'march-mobile.png'),fullPage:true});
   // Pool screens use mocked server responses; never write to production.
@@ -89,11 +89,11 @@ try{
   await poolPage.unroute('**/api/march?**');
   await poolPage.route('**/api/march?**',route=>route.request().method()==='POST'?route.fulfill({status:409,json:{error:'Your bracket changed in another tab. Reload before saving.'}}):route.fulfill({json:response}));
   await poolPage.getByRole('button',{name:'Save draft',exact:true}).click();
-  await poolPage.getByText('Your bracket changed in another tab. Reload before saving.',{exact:true}).waitFor();
+  await poolPage.locator('#marchSaveNote').getByText('Your bracket changed in another tab. Reload before saving.',{exact:true}).waitFor();
   assert.equal(await poolPage.locator('[data-game="East-1-0"][aria-pressed="true"]').count(),1);
   assert.equal(await poolPage.getByRole('heading',{name:'Unsaved changes',exact:true}).count(),1);
   poolPage.once('dialog',dialog=>dialog.accept());
-  await poolPage.getByRole('button',{name:'Reload saved bracket',exact:true}).click();
+  await poolPage.getByText('Bracket tools & results',{exact:true}).click();await poolPage.getByRole('button',{name:'Reload saved bracket',exact:true}).click();
   await poolPage.getByRole('heading',{name:'Start your bracket',exact:true}).waitFor();
   assert.equal(await poolPage.locator('[data-game="East-1-0"][aria-pressed="true"]').count(),0);
   response.tournament.lockAt='2020-01-01T00:00:00Z';response.closed=true;

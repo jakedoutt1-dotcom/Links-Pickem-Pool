@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bracketProgress} from '../public/new-build/march-progress.mjs';
+import {demoTournament,entrants,selectTeam} from '../public/new-build/march-core.mjs';
+const {games}=demoTournament();
+test('Next missing pick follows the current region and finds both score predictions',()=>{
+ const picks={};
+ assert.equal(bracketProgress(games,picks,null,null,'West').missingGame.region,'West');
+ for(const g of games.filter(g=>g.region==='West'&&g.round===1))picks[g.id]=entrants(g,picks)[0];
+ const p=bracketProgress(games,picks,null,null,'West');assert.equal(p.picked,8);assert.equal(p.missingGame.id,'West-2-0');
+ for(const g of games)picks[g.id]=entrants(g,picks)[0];
+ assert.equal(bracketProgress(games,picks,null,75).target,'tie');
+ assert.equal(bracketProgress(games,picks,145,180).target,'winningTie');
+ assert.equal(bracketProgress(games,picks,145,180).scores,1);
+ assert.equal(bracketProgress(games,picks,145,75).complete,true);
+ assert.equal(bracketProgress(games,picks,0,0).complete,true,'Zero is a valid prediction');
+ for(const invalid of [NaN,1.5,-1,401,'145'])assert.equal(bracketProgress(games,picks,invalid,75).complete,false);
+ const changed=selectTeam(games,picks,'West-1-0',games.find(g=>g.id==='West-1-0').teams[1].id);
+ assert.equal(bracketProgress(games,changed,145,75,'West').missingGame.id,'West-2-0');
+ assert.equal(bracketProgress(games,changed,145,75,'West').complete,false);
+});
