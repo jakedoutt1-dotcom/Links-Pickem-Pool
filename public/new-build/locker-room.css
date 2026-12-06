@@ -30,10 +30,7 @@
 
 @media(max-width:900px){.locker-header{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px}.locker-header .brand{width:90px}.room-heading h1{font-size:clamp(20px,5vw,27px);letter-spacing:.5px;overflow-wrap:normal;word-break:normal}.locker-header #lockerAccount{grid-column:1/-1;justify-content:flex-start}.locker-header #lockerAccount .action{font-size:12px;padding:9px 12px}}
 
-/* The artwork itself supplies the luminance mask, keeping the glint aligned
-   with the metal floor logo at every size without moving the room. */
-.locker-logo-shine{position:absolute;inset:0;display:block;overflow:hidden;pointer-events:none;user-select:none;-webkit-mask-image:url('./assets/links-locker-room-jerseys-v2.png');mask-image:url('./assets/links-locker-room-jerseys-v2.png');-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;mask-mode:luminance;clip-path:polygon(23% 87%,41% 87%,42% 83%,59% 83%,60% 87%,74% 87%,74% 95.5%,23% 95.5%);mix-blend-mode:screen}
-.locker-logo-shine::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,#fff0cf35 46%,#ffffffed 50%,#fff4ca45 54%,transparent 60%);transform:translateX(-100%);animation:locker-logo-sweep 4.2s linear infinite;will-change:transform;pointer-events:none}
-@keyframes locker-logo-sweep{0%{transform:translateX(-100%);opacity:0}8%{opacity:.95}92%{opacity:.95}100%{transform:translateX(100%);opacity:0}}
-@media(max-width:900px){.locker-logo-shine{-webkit-mask-image:url('./assets/links-locker-room-mobile-jerseys-v2.png');mask-image:url('./assets/links-locker-room-mobile-jerseys-v2.png');clip-path:polygon(5.5% 75.5%,35% 75.5%,36.5% 69%,65% 69%,65% 75%,94% 75%,95% 91%,5.5% 91%)}}
-@media(prefers-reduced-motion:reduce){.locker-logo-shine{display:none}.locker-logo-shine::after{animation:none;will-change:auto}}
+/* Sweep the entire carpet, following the room artwork's perspective. */
+.locker-logo-shine{position:absolute;inset:0;display:block;overflow:hidden;pointer-events:none;user-select:none;--links-shine-strength:.45;clip-path:polygon(25% 81%,75% 81%,88% 100%,12% 100%);mix-blend-mode:screen}
+@media(max-width:900px){.locker-logo-shine{clip-path:polygon(11% 64.4%,87.5% 64.4%,100% 77%,100% 100%,0 100%,0 77%)}}
+@media(prefers-reduced-motion:reduce){.locker-logo-shine{display:none}}
