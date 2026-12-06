@@ -1,5 +1,5 @@
 import {mountPoolResults} from './cfp-pool-results.mjs?v=easy-bracket1';
-import {SLOTS,ROUNDS,ROUND_POINTS,cleanBracket,validateBracket,BRACKET_RULES} from './cfp-bracket-core.mjs?v=compact-header1';
+import {SLOTS,ROUNDS,ROUND_POINTS,cleanBracket,validateBracket} from './cfp-bracket-core.mjs?v=compact-header1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function mountSharedBracket({root,data,player,showBracket,onBack}){
@@ -37,9 +37,9 @@ export function mountBracket({root,data,view,api,reload,demo,navigation,showPick
   if(readOnly)return 'These are '+bracketPlayer+'’s saved picks and championship score predictions.';
   if(pending)return '';
   if(demo)return dirty?'Practice picks saved on this device.':'';
-  if(dirty&&accessLocked)return 'Your choices are not saved. Contact your pool admin to unlock saving.';
+  if(dirty&&accessLocked)return 'Not saved — admin unlock required.';
   if(data.hostView)return 'Manage this event from LINKS Owner Admin. Sign in with your player account to enter your own bracket.';
-  if(accessLocked)return 'Choose your teams now. Contact your pool admin to unlock saving. Your choices are not saved yet.';
+  if(accessLocked&&!state.entry)return '';
   if(state.locked&&dirty)return 'Kickoff has passed. Unsaved changes were not entered.';
   if(dirty)return 'Unsaved changes — save a draft or lock in your updated picks.';
   if(state.entry?.submitted)return winningGuess===''&&!state.locked?'Your bracket is saved. Add the winning-team score and lock in your picks again.':'Your picks are saved and entered.';
@@ -104,37 +104,46 @@ export function mountBracket({root,data,view,api,reload,demo,navigation,showPick
    {round:0,side:'right',ids:['r7','r6']}
   ]:ROUNDS.map((_,round)=>({round,side:'list',ids:SLOTS.filter(s=>s.round===round).map(s=>s.id)}));
   const boardMarkup=columns.map(({round,side,ids})=>'<section class="cfp-round" data-round="'+round+'" data-side="'+side+'" '+(layout==='rounds'&&round!==activeRound?'hidden':'')+'><h3>'+ROUNDS[round]+'<small>'+ROUND_POINTS[round]+' points per correct winner</small></h3>'+ids.map(id=>card(SLOTS.find(s=>s.id===id))).join('')+'</section>').join('');
-  const budget=readOnly?'Submitted bracket · Read only':pending?'':data.hostView?'LINKS host view':accessLocked?'Choose teams now · Admin unlock required to save.':disabled?(demo?'Practice results shown — clear sample results to edit':'Entire bracket locked'):demo?'Practice · Saves on this device':'Edits close: '+esc(deadline);
+  const budget=readOnly?'Submitted bracket · Read only':pending?'':data.hostView?'LINKS host view':disabled?(demo?'Practice results shown — clear sample results to edit':'Entire bracket locked'):demo?'Practice · Saves on this device':document.getElementById('cfpDeadline')?'':'Edits close: '+esc(deadline);
   root.innerHTML=(pending?'<p class="cfp-preview-note">Lineup coming soon. <a href="'+esc(navigation.practiceHref)+'">Try the practice bracket →</a></p>':'')+
-   '<h2 class="cfp-bracket-heading">'+(readOnly?esc(bracketPlayer)+'’s bracket':pending?'Your playoff bracket':'Your full playoff bracket')+'</h2><p class="cfp-budget">'+budget+'</p><p id="bracketStatus" class="'+(!dirty&&state.entry?.submitted?'cfp-saved-confirmation':'')+'" role="status">'+esc(statusText())+'</p>'+progressMarkup()+
+   '<h2 class="cfp-bracket-heading">'+(readOnly?esc(bracketPlayer)+'’s bracket':pending?'Your playoff bracket':'Your bracket')+'</h2><p class="cfp-budget">'+budget+'</p><p id="bracketStatus" class="'+(!dirty&&state.entry?.submitted?'cfp-saved-confirmation':'')+'" role="status">'+esc(statusText())+'</p>'+progressMarkup()+
    (readOnly?'<div class="cfp-viewer-tools"><label>Player<select id="cfpBracketPlayer">'+state.shared.filter(e=>e.submitted).map(e=>'<option value="'+esc(e.player)+'" '+(e.player===bracketPlayer?'selected':'')+'>'+esc(e.player)+'</option>').join('')+'</select></label><button type="button" data-bracket-back>Back to leaderboard</button></div>':'')+
-   '<div class="cfp-layout-nav" aria-label="Bracket layout"><button type="button" data-layout="bracket" aria-pressed="'+(layout==='bracket')+'">Bracket view</button><button type="button" data-layout="rounds" aria-pressed="'+(layout==='rounds')+'">Round by round</button></div>'+
+   '<div class="cfp-layout-nav" aria-label="Bracket layout"><button type="button" data-layout="bracket" aria-pressed="'+(layout==='bracket')+'">Bracket view</button><button type="button" data-layout="rounds" aria-pressed="'+(layout==='rounds')+'">Round by round</button><button type="button" id="bracketTiebreakers">Tiebreakers</button></div>'+
    (!pending||layout==='rounds'?'<nav class="cfp-round-shortcuts" aria-label="Jump to a playoff round">'+ROUNDS.map((name,i)=>'<button type="button" data-jump-round="'+i+'" data-round="'+i+'" aria-pressed="'+(layout==='rounds'&&activeRound===i)+'">'+name+'</button>').join('')+'</nav>':'')+
    '<p class="cfp-swipe-hint">'+(layout==='bracket'?(readOnly?'Chosen teams are highlighted. Use a round shortcut or swipe across.':pending?'Swipe to explore, or choose Round by round.':'Tap a team to advance. Use a round shortcut or swipe across.'):'All '+ROUNDS[activeRound].toLowerCase()+' games. Choose a round above to continue.')+'</p>'+
    '<div class="cfp-board-viewport" data-layout="'+layout+'" tabindex="0" aria-label="Playoff bracket — scroll sideways for later rounds"><div class="cfp-bracket"><svg class="cfp-connections" aria-hidden="true"></svg>'+boardMarkup+'</div></div>'+
    (layout==='rounds'?'<div class="cfp-round-pager">'+(activeRound?'<button type="button" data-round-page="'+(activeRound-1)+'">← '+ROUNDS[activeRound-1]+'</button>':'<span></span>')+(activeRound<3?'<button type="button" data-round-page="'+(activeRound+1)+'">'+ROUNDS[activeRound+1]+' →</button>':'')+'</div>':'')+
-   (readOnly?'':demo?'<div class="cfp-practice-next"><a class="action" href="'+esc(navigation.returnHref)+'">'+esc(navigation.returnLabel)+'</a><p>Practice only. Your practice picks do not enter the challenge.</p></div>':'<form id="bracketSave" class="cfp-savebar"><div class="cfp-save-copy"><strong id="cfpSaveSummary"></strong><small>'+(disabled?'Edits are unavailable.':accessLocked?'Not saved · Ask your pool admin to unlock saving.':'Edits allowed until the first playoff kickoff.')+'</small></div><div class="cfp-save-actions"><button type="button" id="saveDraft" '+(disabled?'disabled':'')+'>Save draft</button><button type="submit" '+(disabled?'disabled':'')+'>Lock in my picks</button></div><p role="status" id="saveStatus"></p></form>')+
-   '<details class="cfp-scoring-help"><summary>How to play &amp; scoring</summary><p>Pick winners from the first round through the champion. Changing an earlier winner clears later picks that no longer fit. Points are automatic: 10 in the first round, 20 in the quarterfinals, 40 in the semifinals and 80 for the champion. Maximum: 280.</p><p>Save draft keeps unfinished picks. Lock in my picks saves and enters your complete bracket. You can update and lock in your picks again until the first playoff kickoff.</p><h3>How ties are broken</h3><ol><li>Closest championship combined score.</li><li>If still tied: closest winning-team score.</li><li>If still tied: most correct game picks.</li></ol><p>All scores include overtime. Equally close predictions stay tied, whether above or below the actual score.</p><p>'+esc(BRACKET_RULES)+'</p></details>';
+   (readOnly?'':demo?'<div class="cfp-practice-next"><a class="action" href="'+esc(navigation.returnHref)+'">'+esc(navigation.returnLabel)+'</a><p>Practice only. Your practice picks do not enter the challenge.</p></div>':'<form id="bracketSave" class="cfp-savebar"><div class="cfp-save-copy"><strong id="cfpSaveSummary"></strong><small>'+(disabled?'Edits are unavailable.':'Edits allowed until the first playoff kickoff.')+'</small></div><div class="cfp-save-actions"><button type="button" id="saveDraft" '+(disabled?'disabled':'')+'>Save draft</button><button type="submit" '+(disabled?'disabled':'')+'>Lock in my picks</button></div><p role="status" id="saveStatus"></p></form>')+
+   '';
   root.querySelector('.cfp-board-viewport').scrollLeft=horizontal;
   root.querySelectorAll('[data-layout]').forEach(b=>{if(b.tagName==='BUTTON')b.onclick=()=>{if(saving)return;captureGuess();layout=b.dataset.layout;render()}});
+  root.querySelector('#bracketTiebreakers').onclick=()=>{if(saving)return;captureGuess();layout='rounds';activeRound=3;render();const target=root.querySelector('#championshipGuess');target?.scrollIntoView({block:'center'});target?.focus({preventScroll:true});};
   root.querySelectorAll('[data-jump-round],[data-round-page]').forEach(b=>b.onclick=()=>roundJump(Number(b.dataset.jumpRound??b.dataset.roundPage)));
   root.querySelectorAll('[data-go-slot]').forEach(b=>b.onclick=()=>{
    const slot=SLOTS.find(s=>s.id===b.dataset.goSlot);if(!slot)return;
    if(layout==='rounds'){captureGuess();activeRound=slot.round;render();}
    const target=root.querySelector('[data-slot="'+slot.id+'"]');target?.scrollIntoView({block:'center'});target?.focus({preventScroll:true});
   });
-  const observer=new ResizeObserver(drawConnections);observer.observe(root.querySelector('.cfp-bracket'));let frame=requestAnimationFrame(drawConnections);
+  const dock=root.querySelector('#bracketSave'),board=root.querySelector('.cfp-board-viewport');
+  const updateDock=()=>{
+   if(!dock)return;
+   const first=board.querySelector('.cfp-round:not([hidden]) [data-pick]');
+   const reached=first&&first.getBoundingClientRect().bottom<=innerHeight-dock.offsetHeight-20&&board.getBoundingClientRect().bottom>0;
+   dock.classList.toggle('in-play',!!reached);
+  };
+  window.addEventListener('scroll',updateDock,{passive:true});window.addEventListener('resize',updateDock);
+  const observer=new ResizeObserver(()=>{drawConnections();updateDock()});observer.observe(root.querySelector('.cfp-bracket'));let frame=requestAnimationFrame(()=>{drawConnections();updateDock()});
   const unload=e=>{if(dirty&&!demo&&!editingClosed()){e.preventDefault();e.returnValue='';}};
   window.addEventListener('beforeunload',unload);
-  root._bracketCleanup=()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('beforeunload',unload);root._bracketHasChanges=null;root._bracketRefreshAccess=null};
+  root._bracketCleanup=()=>{observer.disconnect();window.removeEventListener('scroll',updateDock);window.removeEventListener('resize',updateDock);cancelAnimationFrame(frame);window.removeEventListener('beforeunload',unload);root._bracketHasChanges=null;root._bracketRefreshAccess=null};
   root._bracketHasChanges=()=>dirty&&!demo&&!editingClosed();
   if(readOnly){root.querySelector('#cfpBracketPlayer').onchange=e=>showBracket(e.target.value);root.querySelector('[data-bracket-back]').onclick=onBack;return;}
   root._bracketRefreshAccess=()=>{
    accessLocked=!demo&&data.access?.unlocked===false;
    updateProgress();
    if(!editingClosed()){
-    root.querySelector('.cfp-budget').textContent=accessLocked?'Choose teams now · Admin unlock required to save.':demo?'Practice · Saves on this device':'Edits close: '+deadline;
-    const copy=root.querySelector('.cfp-save-copy small');if(copy)copy.textContent=accessLocked?'Not saved · Ask your pool admin to unlock saving.':'Edits allowed until the first playoff kickoff.';
+    root.querySelector('.cfp-budget').textContent=demo?'Practice · Saves on this device':document.getElementById('cfpDeadline')?'':'Edits close: '+deadline;
+    const copy=root.querySelector('.cfp-save-copy small');if(copy)copy.textContent='Edits allowed until the first playoff kickoff.';
    }
   };
   updateProgress();

@@ -18,7 +18,8 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
   });
   assert.match(await page.locator('#cfpPickProgress').innerText(),/0 of 11/);
   assert.equal(await page.locator('[data-jump-round]').count(),4);
-  await page.locator('[data-slot=r8]').scrollIntoViewIfNeeded();
+  await page.locator('[data-slot=r8]').evaluate(el=>el.scrollIntoView({block:'center'}));
+  await page.waitForFunction(()=>document.querySelector('#bracketSave').classList.contains('in-play'));
   const dock=await page.locator('#bracketSave').boundingBox();assert(dock.y>=0&&dock.y+dock.height<=901,'Save controls stay in view while picking');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.locator('[data-slot=r8] [data-pick="8"] b').evaluate(el=>getComputedStyle(el).textOverflow),'clip','Names wrap instead of being truncated');

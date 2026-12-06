@@ -1,6 +1,7 @@
+import {venmoLink} from './cfp-pool-links.mjs';
 import {playoffNavigation} from './cfp-navigation.mjs?v=hosted-closed1';
 import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=hosted-closed1';
-import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=access-status1';
+import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=compact-flow1';
 import {SLOTS,participants,BRACKET_RULES,bracketStandings,cleanBracket} from './cfp-bracket-core.mjs?v=pool-return1';
 import {cfpSeason} from './cfp-core.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,7 +11,7 @@ let pool=q.get('pool')||selected.id;const token=()=>localStorage.getItem('links-
 $('cfpContenders').closest('main').querySelector('.workspace').after($('cfpContenders'));
 if(demo||(pool&&!hostedMode))$('hostedEvent').hidden=true;
 if(demo){const back=$('cfpBack'),nav=playoffNavigation(q,{season});back.href=nav.returnHref;back.textContent=nav.returnLabel;}
-$('rules').textContent=BRACKET_RULES;$('demoNotice').hidden=!demo;
+$('rules').innerHTML='<p>Pick all 11 winners, including the champion. Correct picks earn 10 / 20 / 40 / 80 points by round, up to 280.</p><p>Save draft keeps unfinished picks. Lock in my picks enters a complete bracket. You can edit and save again until the first playoff kickoff. Your admin must unlock saving first.</p><h3>Tiebreakers</h3><ol><li>Closest championship total points.</li><li>Closest winning-team score.</li><li>Most correct game picks.</li></ol><p>Include overtime. Equally close guesses tie. Still equal after all three? Players share rank. Brackets stay private until kickoff.</p><details><summary>Full rules &amp; examples</summary><p>'+esc(BRACKET_RULES)+'</p></details>';$('demoNotice').hidden=!demo;
 for(let y=season-2;y<=season+1;y++)$('season').add(new Option(y+'-'+String(y+1).slice(-2),y));$('season').value=season;
 function fixture(){
  const teams=demoSnapshot.teams;
@@ -34,7 +35,7 @@ function updateAccessStatus(unlocked){
  if(button.hidden)return;
  data.access={...data.access,unlocked};
  button.dataset.unlocked=String(unlocked);
- $('cfpAccessLabel').textContent=unlocked?'Admin access: unlocked':'Admin access: locked';
+ $('cfpAccessLabel').textContent=unlocked?'Your picks: unlocked':'Your picks: locked';
  button.onclick=()=>showAccessNotice(data.access.unlocked);
  $('content')._bracketRefreshAccess?.();
 }
@@ -62,10 +63,17 @@ function render(){
  if(confirmed){field.innerHTML='<div class="contender-title"><h2>OFFICIAL PLAYOFF LINEUP</h2><p>The confirmed tournament seeds.</p></div><ol class="cfp-team-standings">'+confirmed.map(t=>'<li><span class="cfp-team-rank">#'+t.seed+'</span><img src="'+esc(t.logo)+'" alt="" width="28" height="28"><span class="cfp-team-full">'+esc(t.name)+'</span><abbr class="cfp-team-short" title="'+esc(t.name)+'">'+esc(t.name.slice(0,4).toUpperCase())+'</abbr><span class="cfp-team-record">'+esc(t.record||'')+'</span></li>').join('')+'</ol>';}else field.replaceChildren();
  $('identity').textContent=(demo?'Practice bracket — example teams, not the official field':selected.name||'College playoff pool')+(hostedMode?'': ' — '+data.player);
  if(hostedMode){$('identity').textContent='Your bracket · '+data.player;$('identity').title=selected.name||'LINKS College Playoff Challenge';}
- $('cfpVenmo').hidden=demo||hostedMode;
+ const deadline=data.bracket?.config?.deadline;
+ $('cfpDeadline').hidden=demo||!deadline;
+ $('cfpDeadline').textContent=deadline?(data.bracket.locked?'Bracket closed · ':'Picks close: ')+new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).format(new Date(deadline))+' Central':'';
+ const venmo=!demo&&!hostedMode&&venmoLink(data.poolLinks?.venmo);
+ $('cfpVenmo').hidden=!venmo;
+ const venmoAnchor=$('cfpVenmo').querySelector('a');venmoAnchor.removeAttribute('href');venmoAnchor.textContent='';
+ if(venmo){venmoAnchor.href=venmo.href;venmoAnchor.textContent='Open in Venmo · @'+venmo.handle;}
+
  renderCounts(data);
  const views={picks:'Full bracket',scores:demo?'Sample results':'Live scores',standings:'Leaderboard',compare:'Everyone’s picks'};$('tabs').innerHTML=Object.entries(views).map(([key,label])=>'<button data-view="'+key+'" class="'+((view==='player-bracket'?'standings':view)===key?'active':'')+'">'+label+'</button>').join('');$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(busy||!discardEdits())return;view=b.dataset.view;render()});
- if(!demo&&data.admin&&!hostedMode){const share=document.createElement('button');share.type='button';share.textContent='Share pool';share.onclick=async()=>{share.disabled=true;try{await (await import('./invite-qr.mjs?v=cfp-share1')).openInviteQR(pool,{game:'cfp'})}catch(error){$('message').textContent=error.message}finally{share.disabled=false}};$('tabs').append(share);}
+ const share=$('cfpShare');share.hidden=demo||!data.admin||hostedMode;share.onclick=async()=>{share.disabled=true;try{await (await import('./invite-qr.mjs?v=cfp-share1')).openInviteQR(pool,{game:'cfp'})}catch(error){$('message').textContent=error.message}finally{share.disabled=false}};
  const accessPanel=$('playerAccess');accessPanel.hidden=demo||!data.admin||hostedMode;
  if(!accessPanel.hidden){
   accessPanel.innerHTML='<details><summary>Manage player access</summary><p>Unlock each player when they are ready to enter this playoff pool. Access applies to this season only. Unlocking does not extend the first-kickoff deadline.</p><div class="table-wrap"><table><thead><tr><th>Player</th><th>Access</th><th>Action</th></tr></thead><tbody>'+(data.access?.players||[]).map((p,i)=>'<tr><td>'+esc(p.name)+'</td><td><span class="cfp-access-tag" data-unlocked="'+p.unlocked+'">'+(p.unlocked?'Unlocked':'Locked')+'</span></td><td><button type="button" data-access-index="'+i+'">'+(p.unlocked?'Lock picks':'Unlock picks')+'</button></td></tr>').join('')+'</tbody></table></div><p id="accessStatus" role="status"></p></details>';

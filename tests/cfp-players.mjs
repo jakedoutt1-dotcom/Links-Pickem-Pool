@@ -20,6 +20,9 @@ test('Joined names use pool display names, require membership, and refresh witho
   assert.equal(state.status,200);assert.deepEqual(state.data.players,[{name:'Alice'},{name:'Bob'},{name:'Mike D'}]);
   assert.equal(state.data.playerCount,3);assert.equal(state.data.entryCount,0,'Members are listed even before entering');
   assert.equal(state.data.access.unlocked,false,'Joining does not unlock picks');
+  assert.deepEqual(state.data.poolLinks,{venmo:''},'Other pools never inherit Mike’s profile');
+  db.raw.prepare("INSERT INTO pool_settings(pool_id,key,value) VALUES(1,'venmo',?)").run('@My-Pool-Admin');
+  assert.deepEqual((await get('alice',1,false)).data.poolLinks,{venmo:'@My-Pool-Admin'},'The link comes from this pool’s setting');
   const before=feedCalls,counts=await get();
   assert.equal(counts.status,200);assert.deepEqual(counts.data.players,state.data.players);assert.equal(feedCalls,before,'Roster polling never calls the sports provider');
   assert.deepEqual(Object.keys(counts.data).sort(),['access','entrants','entryCount','playerCount','players']);assert.deepEqual(counts.data.entrants,[]);assert.deepEqual(counts.data.access,{unlocked:false},'Polling exposes only the current player’s admin access');
