@@ -131,7 +131,8 @@ export function mountBracket({root,data,view,api,reload,demo,navigation,showPick
   updateProgress();
   const next=root.querySelector('#bracketNext');if(next)next.onclick=nextMissing;
   root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
-   if(editingClosed()||saving)return;captureGuess();const id=b.closest('[data-slot]').dataset.slot;draft[id]={team:b.dataset.pick};draft=cleanBracket(draft,cfg.teams);dirty=true;
+   const id=b.closest('[data-slot]').dataset.slot;
+   if(editingClosed()||saving||draft[id]?.team===b.dataset.pick)return;captureGuess();draft[id]={team:b.dataset.pick};draft=cleanBracket(draft,cfg.teams);dirty=true;
    if(demo)void persistPractice();const top=scrollY;render();scrollTo({top,behavior:'instant'});root.querySelector('[data-slot="'+id+'"] [data-pick="'+draft[id].team+'"]')?.focus({preventScroll:true});
   });
   root.querySelectorAll('#championshipGuess,#championshipWinnerGuess').forEach(input=>input.oninput=()=>{if(editingClosed()||saving)return;captureGuess();dirty=true;updateProgress();if(demo)void persistPractice()});

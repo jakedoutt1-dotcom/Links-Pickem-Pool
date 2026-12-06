@@ -28,8 +28,20 @@ try{for(const width of [390,1280]){
  for(const [slot,names]of Object.entries(pairs))for(const name of names)assert((await page.locator('[data-slot='+slot+']').innerText()).includes(name));
  await page.getByRole('button',{name:'Live scores',exact:true}).click();await page.getByRole('heading',{name:'Official first-round matchups',exact:true}).waitFor();assert.equal(await page.locator('#content .cfp-entry').count(),4);assert.doesNotMatch(await page.locator('#content').innerText(),/TBD/);await page.getByRole('button',{name:'Full bracket',exact:true}).click();
  mkdirSync('output/cfp-selection-2026/browser',{recursive:true});await page.screenshot({path:'output/cfp-selection-2026/browser/official-'+width+'.png'});
- for(const slot of SLOTS)await page.locator('[data-slot='+slot.id+'] [data-pick]').first().click();
+ const colors=['rgb(105, 185, 255)','rgb(140, 244, 141)','rgb(209, 139, 255)','rgb(255, 213, 107)'];
+ async function checkHighlight(slot){
+  const chosen=page.locator('[data-slot='+slot.id+'] [data-pick][aria-pressed=true]');
+  assert.equal(await chosen.count(),1,'Only one team is selected in '+slot.id);
+  assert.equal(await chosen.evaluate(el=>getComputedStyle(el).outlineColor),colors[slot.round],'The team highlights in its round color');
+  assert.equal(await page.locator('[data-slot='+slot.id+'] .cfp-team-check').count(),1);
+  assert.equal(await page.locator('[data-slot='+slot.id+']').evaluate(el=>getComputedStyle(el).outlineStyle),'none','The matchup card itself is not selected');
+ }
+ for(const slot of SLOTS){await page.locator('[data-slot='+slot.id+'] [data-pick] img').first().click();await checkHighlight(slot)}
  await page.locator('#championshipGuess').fill('52');await page.locator('#championshipWinnerGuess').fill('28');await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();assert.equal(Object.keys(saved.picks).length,11);assert.equal(saved.pool,'26');
+ await page.reload();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();
+ for(const slot of SLOTS)await checkHighlight(slot);
+ await page.locator('[data-slot=r8] [aria-pressed=true]').click();assert.equal(await page.getByText('Your picks are saved and entered.',{exact:true}).count(),1,'Retapping a selected team keeps the entered bracket saved');
+ await page.locator('[data-slot=r8] [data-pick="84"]').click();assert.equal(await page.locator('[data-slot=r8] [data-pick="252"]').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('[data-slot=r8] [data-pick="84"]').getAttribute('aria-pressed'),'true');await checkHighlight(SLOTS[0]);
  await page.locator('[data-jump-round="3"]').click();
  await page.screenshot({path:'output/cfp-selection-2026/browser/championship-'+width+'.png'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await page.close();console.log('PASS '+width+'px actual 2026 seeds, names, records, loaded logos, official pairs and all-11-pick submission');
