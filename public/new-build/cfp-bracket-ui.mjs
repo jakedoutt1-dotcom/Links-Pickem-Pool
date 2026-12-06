@@ -124,18 +124,10 @@ export function mountBracket({root,data,view,api,reload,demo,navigation,showPick
    if(layout==='rounds'){captureGuess();activeRound=slot.round;render();}
    const target=root.querySelector('[data-slot="'+slot.id+'"]');target?.scrollIntoView({block:'center'});target?.focus({preventScroll:true});
   });
-  const dock=root.querySelector('#bracketSave'),board=root.querySelector('.cfp-board-viewport');
-  const updateDock=()=>{
-   if(!dock)return;
-   const first=board.querySelector('.cfp-round:not([hidden]) [data-pick]');
-   const reached=first&&first.getBoundingClientRect().bottom<=innerHeight-dock.offsetHeight-20&&board.getBoundingClientRect().bottom>0;
-   dock.classList.toggle('in-play',!!reached);
-  };
-  window.addEventListener('scroll',updateDock,{passive:true});window.addEventListener('resize',updateDock);
-  const observer=new ResizeObserver(()=>{drawConnections();updateDock()});observer.observe(root.querySelector('.cfp-bracket'));let frame=requestAnimationFrame(()=>{drawConnections();updateDock()});
+  const observer=new ResizeObserver(drawConnections);observer.observe(root.querySelector('.cfp-bracket'));let frame=requestAnimationFrame(drawConnections);
   const unload=e=>{if(dirty&&!demo&&!editingClosed()){e.preventDefault();e.returnValue='';}};
   window.addEventListener('beforeunload',unload);
-  root._bracketCleanup=()=>{observer.disconnect();window.removeEventListener('scroll',updateDock);window.removeEventListener('resize',updateDock);cancelAnimationFrame(frame);window.removeEventListener('beforeunload',unload);root._bracketHasChanges=null;root._bracketRefreshAccess=null};
+  root._bracketCleanup=()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('beforeunload',unload);root._bracketHasChanges=null;root._bracketRefreshAccess=null};
   root._bracketHasChanges=()=>dirty&&!demo&&!editingClosed();
   if(readOnly){root.querySelector('#cfpBracketPlayer').onchange=e=>showBracket(e.target.value);root.querySelector('[data-bracket-back]').onclick=onBack;return;}
   root._bracketRefreshAccess=()=>{

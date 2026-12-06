@@ -162,7 +162,7 @@
 .cfp-round-pager{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.cfp-round-pager button{font-size:13px}
 .cfp-tiebreaker label{font-size:13px}.cfp-board-viewport[data-layout="bracket"] .cfp-tiebreaker input{font-size:16px;min-height:44px}
 .cfp-tiebreaker details{font-size:12px;margin-top:10px}.cfp-tiebreaker summary{cursor:pointer;min-height:32px;align-content:center}
-#bracketSave.cfp-savebar{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px;background:#10232ff5;border-color:#ad945b;position:sticky;bottom:8px;z-index:5;box-shadow:0 -4px 18px #0005;backdrop-filter:blur(12px);margin:14px 0}
+#bracketSave.cfp-savebar{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px;background:#10232ff5;border-color:#ad945b;position:static;box-shadow:none;margin:14px 0}
 .cfp-save-copy{display:grid;gap:4px}.cfp-save-copy strong{font-size:13px;color:#f6dfaa}.cfp-save-copy small{font-size:11px;color:#c1d0d9}
 .cfp-save-actions{display:flex;gap:8px}.cfp-savebar .cfp-save-actions button{margin:0!important;padding:10px 12px;font-size:13px}
 .cfp-savebar [type="submit"]{background:#edc466;color:#111c24;font-weight:700}
@@ -179,7 +179,7 @@
  .cfp-progress{padding:9px;gap:8px}.cfp-progress strong{font-size:12px}.cfp-progress button{max-width:112px}
  .cfp-round-shortcuts{gap:4px}.cfp-round-shortcuts button{font-size:11px;overflow-wrap:anywhere}
  .cfp-savebar .cfp-save-actions{width:100%}.cfp-savebar .cfp-save-actions button{flex:1;white-space:nowrap}
- #bracketSave.cfp-savebar{padding:10px;bottom:4px}.cfp-save-copy{width:100%}.cfp-save-copy small{line-height:1.4}
+ #bracketSave.cfp-savebar{padding:10px}.cfp-save-copy{width:100%}.cfp-save-copy small{line-height:1.4}
  .cfp-leaderboard th,.cfp-leaderboard td{padding:10px 4px}.cfp-leaderboard thead th{font-size:11px}.cfp-leader-name{font-size:13px}.cfp-leaderboard [data-player-bracket]{font-size:11px;padding:8px;max-width:100%}
  .cfp-field-countdown{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;text-align:left;padding:10px 12px}.cfp-field-countdown strong{font-size:12px}.cfp-field-countdown b{font-size:16px;margin:0;white-space:nowrap}
 }
@@ -229,7 +229,6 @@
 .cfp-layout-nav button{font-size:12px;padding:7px 4px;min-width:0;line-height:1.3}
 .cfp-round-shortcuts{padding:6px 0}
 .cfp-swipe-hint{margin:0 0 6px}
-#bracketSave.cfp-savebar:not(.in-play){position:static;box-shadow:none;backdrop-filter:none}
 .cfp-pool-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .cfp-pool-links p{margin:0}
 .cfp-pool-links .action{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-size:13px}

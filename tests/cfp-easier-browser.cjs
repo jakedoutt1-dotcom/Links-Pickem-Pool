@@ -19,8 +19,8 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
   assert.match(await page.locator('#cfpPickProgress').innerText(),/0 of 11/);
   assert.equal(await page.locator('[data-jump-round]').count(),4);
   await page.locator('[data-slot=r8]').evaluate(el=>el.scrollIntoView({block:'center'}));
-  await page.waitForFunction(()=>document.querySelector('#bracketSave').classList.contains('in-play'));
-  const dock=await page.locator('#bracketSave').boundingBox();assert(dock.y>=0&&dock.y+dock.height<=901,'Save controls stay in view while picking');
+  assert.equal(await page.locator('#bracketSave').evaluate(el=>getComputedStyle(el).position),'static','Save controls stay below the bracket while scrolling');
+  const saveTop=await page.locator('#bracketSave').evaluate(el=>el.getBoundingClientRect().top+scrollY),boardBottom=await page.locator('.cfp-board-viewport').evaluate(el=>el.getBoundingClientRect().bottom+scrollY);assert(saveTop>=boardBottom,'Save controls follow the bracket in normal page flow');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.locator('[data-slot=r8] [data-pick="8"] b').evaluate(el=>getComputedStyle(el).textOverflow),'clip','Names wrap instead of being truncated');
   await page.locator('#bracketNext').click();assert.equal(await page.locator('.cfp-board-viewport').getAttribute('data-layout'),'rounds');assert.equal(await page.locator('.cfp-round:not([hidden]) [data-slot]').count(),4);
@@ -47,6 +47,6 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
   await page.evaluate(()=>data.bracket.locked=true);await page.locator('[data-jump-round="3"]').click();assert.equal(await page.locator('[data-pick]:enabled').count(),0,'Changing rounds cannot reopen edits after kickoff');assert.equal(await page.locator('#championshipGuess').isDisabled(),true);assert.equal(await page.getByRole('button',{name:'Lock in my picks',exact:true}).isDisabled(),true);
   // Avoid a deliberate unsaved-change warning when disposing the fixture.
-  await page.close({runBeforeUnload:false});console.log('PASS '+width+'px round shortcuts, readable teams, progress, missing-pick navigation, sticky save, failed-save recovery, resubmission and cascade');
+  await page.close({runBeforeUnload:false});console.log('PASS '+width+'px round shortcuts, readable teams, progress, missing-pick navigation, stationary save buttons, failed-save recovery, resubmission and cascade');
  }}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

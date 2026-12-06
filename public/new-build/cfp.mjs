@@ -1,7 +1,7 @@
 import {venmoLink} from './cfp-pool-links.mjs';
 import {playoffNavigation} from './cfp-navigation.mjs?v=hosted-closed1';
 import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=hosted-closed1';
-import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=compact-flow1';
+import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=static-save1';
 import {SLOTS,participants,BRACKET_RULES,bracketStandings,cleanBracket} from './cfp-bracket-core.mjs?v=pool-return1';
 import {cfpSeason} from './cfp-core.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
