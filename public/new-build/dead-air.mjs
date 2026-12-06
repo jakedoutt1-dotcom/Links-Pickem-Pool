@@ -1,7 +1,7 @@
 import {mountInviteShare} from './invite-share.mjs';
 import {rememberPartySeat} from './party-score-link.mjs';
 import qrcode from './vendor/qrcode.mjs';
-import {mountDeadAirAudio,SIGNAL_LINES} from './dead-air-audio.mjs?v=20261016b';
+import {mountDeadAirAudio,SIGNAL_LINES} from './dead-air-audio.mjs?v=public-copy1';
 const $=id=>document.getElementById(id),audio=mountDeadAirAudio($('soundToggle'),{narrationButton:$('voiceToggle'),voiceSelect:$('narrationVoice'),replayButton:$('replayNarration'),status:$('narrationStatus'),caption:$('narrationCaption')});
 const AVATARS=['Anchor','Camera','Stagehand','Producer','Engineer','Reporter','Editor','Runner'],COLORS=['#efd284','#73d6c4','#c691e4','#ec9985','#80bdeb','#e4b4cf','#b9d37e','#e0a861'],SYMBOLS=['◆','●','▲','✚','★','■','☾','☀'];
 for(const id of ['createAvatar','joinAvatar'])for(const v of AVATARS){const o=document.createElement('option');o.value=o.textContent=v;$(id).append(o)}

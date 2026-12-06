@@ -47,7 +47,7 @@ function guardUnknownPool(){
 function labelUnconnectedActions(){
   document.querySelectorAll("[data-remind],[data-remind-all]").forEach(btn=>{
     btn.dataset.delivery="local-only";
-    btn.title="Testing only — no email or text is sent without a connected delivery service.";
+    btn.title="Local preview — no email or text is sent without a connected delivery service.";
   });
 }
 

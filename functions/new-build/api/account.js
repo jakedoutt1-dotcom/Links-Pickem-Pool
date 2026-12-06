@@ -133,7 +133,7 @@ export async function onRequest({request,env}){
   const token=crypto.randomUUID()+crypto.randomUUID();await db.prepare("INSERT INTO pool_sessions(token,pool_id,player_name,role,expires_at) VALUES(?,?,?,'admin',?)").bind(token,p.id,player,account.expires_at).run();return json({token,playerId:player,pool:{id:String(p.id),code:p.code,name:p.name,managementRole:p.managementRole,role:'commissioner',games:games.map(g=>GAMES[g.game_type]||g.game_type)}});
  }
  if(b.action==='checkout'){
- if(FREE_GAME_TESTING)throw fail('Pool hosting is free during testing. No package purchase is needed.',409);
+ if(FREE_GAME_TESTING)throw fail('Pool hosting is currently free. No package purchase is needed.',409);
   const plan=PLANS[b.plan];if(!plan?.amount)throw fail('Choose a paid package.');
   const current=await allowance(db,email);if(current.amount>plan.amount)throw fail('Your current package has more slots. Choose a different package after it expires.');
   const id=crypto.randomUUID(),origin=new URL(request.url).origin;

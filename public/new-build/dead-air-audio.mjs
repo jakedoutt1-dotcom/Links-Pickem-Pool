@@ -18,7 +18,7 @@ export const SIGNAL_LINES = {
   intro: 'This is The Signal. Three lives. Twelve broadcasts. Keep the station alive, and it might return the favor.',
   question: 'Question live. Keep your signal clear.',
   answer: 'The answer is on screen. Check your signal.',
-  brief: 'Stand by for the survival test. Everyone plays. Only an at-risk failure costs a life.',
+  brief: 'Stand by for the survival challenge. Everyone plays. Only an at-risk failure costs a life.',
   observe: 'Watch closely. The station remembers.',
   challenge: 'Your controls are live. Make your choice.',
   result: 'Transmission report. Your place on the signal board has changed.',
@@ -62,7 +62,7 @@ export function deadAirNarration(state) {
       frequency: 'Frequency Lock. Three clues. Find the frequency.',
       power: 'Power Split. Choose a generator. Avoid an overload.',
       relay: 'Relay Trace. Follow IN to the exit edge.'
-    })[challenge?.type] || 'Your survival test begins next.';
+    })[challenge?.type] || 'Your survival challenge begins next.';
     return (challenge?.title ? challenge.title + '. ' : '') + (challengeRules[challenge?.type] || SIGNAL_LINES.brief);
   }
   if (state.phase === 'observe') return ['frequency', 'power'].includes(challenge?.type) ? 'Stand by. Your answer controls open next.' : 'Watch closely. Hold the picture in your mind.';
@@ -72,8 +72,8 @@ export function deadAirNarration(state) {
     if (state.cleanBroadcast) return 'Clean broadcast. 150 bonus points each. ' + (state.cycle >= 11 ? 'The final broadcast is next.' : 'Straight to the next broadcast.');
     const you = state.players?.find(player => player.you), risk = state.players?.filter(player => player.atRisk).length || 0;
     if (you?.lives === 0) return 'Echo, you are still on air. Clear two survival challenges to return with one life.';
-    return you?.atRisk ? 'Your signal is at risk. Clear the next challenge to protect your life.' : you ? 'Signal secure. The survival test comes next.'
-      : risk ? risk + (risk === 1 ? ' signal is' : ' signals are') + ' at risk. Clear the next challenge to stay alive.' : 'Every signal is secure. The survival test comes next.';
+    return you?.atRisk ? 'Your signal is at risk. Clear the next challenge to protect your life.' : you ? 'Signal secure. The survival challenge comes next.'
+      : risk ? risk + (risk === 1 ? ' signal is' : ' signals are') + ' at risk. Clear the next challenge to stay alive.' : 'Every signal is secure. The survival challenge comes next.';
   }
   if (state.phase === 'result') {
     const results = relevantResults(state);
@@ -84,7 +84,7 @@ export function deadAirNarration(state) {
     if (results.some(result => /BACK ON AIR/.test(result.note))) return 'An Echo is back on air. One life restored. The station has not finished with you.';
     if (results.some(result => /SIGNAL LOST/.test(result.note))) return 'A signal has become an Echo. You still play. Clear two challenges to return with one life.';
     if (results.some(result => /Lost one life/.test(result.note))) return 'A life lost. Keep playing. Your next answer can change the broadcast.';
-    return results.length && results.every(result => result.ok) ? 'Challenge cleared. The station will have to try harder.' : 'The test is over. Read your transmission report.';
+    return results.length && results.every(result => result.ok) ? 'Challenge cleared. The station will have to try harder.' : 'The challenge is over. Read your transmission report.';
   }
   if (state.phase === 'ended') {
     const high = Math.max(0, ...(state.players || []).map(player => player.progress || 0));

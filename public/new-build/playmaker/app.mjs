@@ -51,7 +51,7 @@ function updatedText(iso) {
 }
 
 function accountHeaders(){try{const token=localStorage.getItem('links-account-token');return token&&token.length<=500?{'x-links-account':token}:{}}catch{return {}}}
-function applyAllowance(payload){state.testingPass=payload.testingPass===true;if(state.testingPass){state.remaining=payload.available===false?0:null;ui.aiRemaining.textContent=payload.available===false?'Lifetime testing pass · service capacity reached':'Lifetime testing pass · no daily analysis limit';return true}if(payload.limitEnforced===true&&Number.isSafeInteger(payload.remaining)&&payload.remaining>=0){state.remaining=payload.remaining;ui.aiRemaining.textContent=`${payload.remaining} analyses remaining`;return true}return false}
+function applyAllowance(payload){state.testingPass=payload.testingPass===true;if(state.testingPass){state.remaining=payload.available===false?0:null;ui.aiRemaining.textContent=payload.available===false?'Lifetime access · service capacity reached':'Lifetime access · no daily analysis limit';return true}if(payload.limitEnforced===true&&Number.isSafeInteger(payload.remaining)&&payload.remaining>=0){state.remaining=payload.remaining;ui.aiRemaining.textContent=`${payload.remaining} analyses remaining`;return true}return false}
 async function requestJSON(path, { method = 'GET', body, controller = new AbortController(), timeout = 15000 } = {}) {
   const timer = setTimeout(() => controller.abort(new Error('Request timed out. Please try again.')), timeout);
   try {
@@ -393,7 +393,7 @@ async function checkConnections() {
   const connectionText = ui.connection.querySelector('span:last-child') || ui.connection;
   connectionText.textContent = state.aiLastRequestFailed ? `${state.config.oddsConnected ? 'Odds connected' : 'Odds unavailable'} · AI request failed` : both ? 'Market feed · AI ready for requests' : state.config.oddsConnected ? 'Odds connected · AI unavailable' : state.config.aiConnected ? 'AI service ready · odds unavailable' : 'Services unavailable · retry refresh';
   ui.connection.classList.toggle('is-connected', both && !state.aiLastRequestFailed);
-  ui.aiRemaining.textContent = state.testingPass ? (state.remaining===0?'Lifetime testing pass · service capacity reached':'Lifetime testing pass · no daily analysis limit') : !state.config.aiConnected ? 'AI connection pending' : state.remaining === null ? 'Usage allowance unavailable' : `${state.remaining} analyses remaining`;
+  ui.aiRemaining.textContent = state.testingPass ? (state.remaining===0?'Lifetime access · service capacity reached':'Lifetime access · no daily analysis limit') : !state.config.aiConnected ? 'AI connection pending' : state.remaining === null ? 'Usage allowance unavailable' : `${state.remaining} analyses remaining`;
   setStatus(ui.analysisStatus, state.aiLastRequestFailed ? 'The last AI request did not finish. It used an attempt; you can retry deliberately when the service is available.' : state.config.aiConnected ? 'Ready for your question or card.' : 'AI analysis is temporarily unavailable.', state.aiLastRequestFailed);
   updateAnalyzeButton();
   if (state.config.oddsConnected && !state.hasLoaded && !state.loading) await loadOdds();

@@ -33,7 +33,7 @@ export function cardDeck() { return [...SUITS].flatMap(suit => [...RANKS].map(ra
 function randomBelow(upper, random) {
   if (random) {
     const value = random();
-    if (!Number.isFinite(value) || value < 0 || value >= 1) fail('INVALID_RANDOM', 'The test random source must return a value from 0 to less than 1.');
+    if (!Number.isFinite(value) || value < 0 || value >= 1) fail('INVALID_RANDOM', 'The random source must return a value from 0 to less than 1.');
     return Math.floor(value * upper);
   }
   // Rejection sampling avoids modulo bias; Math.random is never used for dealing.
