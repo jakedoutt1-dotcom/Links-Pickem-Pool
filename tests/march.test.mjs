@@ -105,6 +105,28 @@ test('Official NCAA regional paths are read from bracket links, never commission
  const shuffled=structuredClone(officialFixture);shuffled.data.championships[0].games.reverse();shuffled.data.championships[0].regions.reverse();assert.deepEqual(officialPairing(shuffled,2026),['East','South','West','Midwest']);
 });
 
+test('a feed outage keeps the latest confirmed scores and standings',async()=>{
+ const db=new D1(),season=2025;
+ db.raw.exec("CREATE TABLE pools(id INTEGER PRIMARY KEY,code TEXT,name TEXT);CREATE TABLE pool_sessions(token TEXT,pool_id INTEGER,player_name TEXT,role TEXT,expires_at TEXT);CREATE TABLE pool_players(pool_id INTEGER,name TEXT);CREATE TABLE pool_active_games(pool_id INTEGER,game_type TEXT,active INTEGER,is_primary INTEGER);INSERT INTO pools VALUES(1,'CACHE','Score fallback');INSERT INTO pool_sessions VALUES('reader',1,'Jake','player','2099-01-01');INSERT INTO pool_players VALUES(1,'Jake');INSERT INTO pool_active_games VALUES(1,'march',1,1);");
+ await (await import('../functions/lib/march.js')).ensureSchema(db);
+ const field=demo.field.map((g,i)=>({...g,eventId:String(200+i),date:'2025-03-20T16:00:00Z',teams:g.teams.map((t,j)=>({...t,id:String(i*2+j+1)}))}));
+ const tournament=createTournament({ready:true,field,events:[],checkedAt:'2025-03-19T00:00:00Z'},season,PAIRINGS[0]);
+ db.raw.prepare('INSERT INTO links_march_tournaments VALUES(?,?,?,?,1)').run(1,season,JSON.stringify(tournament),tournament.lockAt);
+ const selections=filled(tournament.games);
+ db.raw.prepare('INSERT INTO links_march_entries(pool_id,season,player_name,picks_json,tie,winning_tie,submitted,version,updated_at) VALUES(?,?,?,?,?,?,1,1,?)').run(1,season,'Jake',JSON.stringify(selections),145,75,new Date().toISOString());
+ const events=field.map(g=>event(g));events[0].status.type={completed:true,shortDetail:'Final'};events[0].competitions[0].competitors[0].score='80';events[0].competitions[0].competitors[1].score='70';
+ const originalFetch=globalThis.fetch,originalNow=Date.now;
+ globalThis.fetch=async()=>Response.json({events,leagues:[{calendar:[]}]});
+ const call=async()=>{const r=await onRequest({env:{DB:db},request:new Request('https://links.test/new-build/api/march?pool=CACHE&season='+season,{headers:{Authorization:'Bearer reader'}})});assert.equal(r.status,200);return r.json()};
+ try{
+  const live=await call();assert.equal(live.rows[0].points,10);assert.equal(live.tournament.results['East-1-0'].completed,true);
+  const revision=db.raw.prepare('SELECT revision FROM links_march_tournaments').get().revision;
+  Date.now=()=>originalNow()+180000;globalThis.fetch=async()=>{throw Error('Feed offline')};
+  const stale=await call();assert.match(stale.warning,/last confirmed/);assert.equal(stale.rows[0].points,10,'Points must not disappear during a feed outage');assert.deepEqual(stale.tournament.results,live.tournament.results);
+  assert.equal(db.raw.prepare('SELECT revision FROM links_march_tournaments').get().revision,revision,'Score refresh must not change the entry revision');
+ }finally{globalThis.fetch=originalFetch;Date.now=originalNow;db.raw.close()}
+});
+
  test('second and third tiebreakers resolve equal points, preserving exact shared ranks and old entries',()=>{
  const results=Object.fromEntries(demo.games.map(g=>[g.id,{completed:true,winner:full[g.id],teams:entrants(g,full).map((id,i)=>({id,score:i?71:80}))}]));
  const entries=[{player:'A',picks:full,tie:151,winningTie:77,submitted:true},{player:'B',picks:full,tie:151,winningTie:80,submitted:true},{player:'C',picks:full,tie:151,winningTie:80,submitted:true},{player:'Legacy',picks:full,tie:151,submitted:true}];

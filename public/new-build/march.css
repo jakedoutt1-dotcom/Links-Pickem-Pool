@@ -81,3 +81,16 @@
  .march-leaderboard-wrap{padding:6px}.march-leaderboard th,.march-leaderboard td{padding:10px 4px}.march-leaderboard thead th{font-size:10px}.march-player-name{font-size:13px}.march-leaderboard [data-entry]{font-size:11px;padding:8px}
 }
 @media print{.march-progress,.march-round-shortcuts,.march-round-pager,.march-layout-nav,.march-support-tools{display:none!important}}
+
+/* Keep the full path visible, including the national rounds, in every region. */
+.march-round-shortcuts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.march-board-viewport[data-layout="bracket"] .bracket-board:not(.national){grid-template-columns:repeat(6,minmax(0,1fr));min-width:1800px}
+.march-board-viewport[data-layout="bracket"] .bracket-board:not(.national) .match:is([data-round="5"],[data-round="6"]){grid-row:1/span 16}
+.march-advancement.pick-out{color:#ffabb6}
+.round-column .team.result-eliminated .march-source{color:#ffd2d8}
+.submission.march-save-dock:not(.in-play){position:static}
+@media(max-width:760px){
+ .march-round-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .march-save-dock>div>p,.march-save-dock>div>small{display:none}
+ .march-save-dock h3{font-size:12px}
+}

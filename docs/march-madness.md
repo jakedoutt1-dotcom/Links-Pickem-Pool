@@ -21,13 +21,15 @@ Admins can use Share pool before the field opens as well as afterward. It reuses
 
 ## Scoring and storage
 
-Round values are 10, 20, 40, 80, 160, 320 (1,920 total). Maximum possible removes future points for eliminated teams. After the final, equal points are ranked by absolute distance from the championship combined score; equal distances share rank. This is the LINKS tiebreaker rule.
+Round values are 10, 20, 40, 80, 160, 320 (1,920 total). Maximum possible removes future points for eliminated teams. After all games are final, equal points use closest championship combined score, then closest winning-team score, then most correct picks. Overtime counts, over and under count equally, and remaining exact ties share rank.
+
+Every region displays its connected path through the Final Four and championship. All six round shortcuts remain visible; on phones they form two rows. The national view places the championship between the two semifinals. Completed regions lead to the next unfinished region, then the Final Four. Regional labels distinguish the advancing teams, including identical seed placeholders in practice. Eliminated picks remain visibly red in later rounds.
 
 The authenticated /new-build/api/march endpoint derives the player from the pool session, verifies roster membership and the enabled game, validates every bracket path, and enforces the deadline server-side. Whole-bracket saves use optimistic versions. Opponents' entries are returned only after the deadline, and only submitted entries count.
 
 Two isolated tables are created idempotently through the existing DB binding: links_march_tournaments and links_march_entries. No NFL, college football, or legacy March picks are migrated or modified.
 
-ESPN's public basketball scoreboard is queried by individual calendar dates. Tournament notes, rounds, regions, seeds, and team identities drive the import; regular-season, NIT, and First Four games are excluded. Completed results are matched to bracket paths, not feed order. Results refresh on page load or Refresh with a two-minute server cache. On feed failure the response labels its stored tournament snapshot as stale rather than claiming live results. Official corrections in the ESPN feed are reflected on the next successful refresh.
+ESPN's public basketball scoreboard is queried by individual calendar dates. Tournament notes, rounds, regions, seeds, and team identities drive the import; regular-season, NIT, and First Four games are excluded. Completed results are matched to bracket paths, not feed order. Results refresh on page load or Refresh with a two-minute server cache. Confirmed score snapshots are persisted without changing the entry revision, field or deadline. On feed failure the response labels the latest saved snapshot as stale, preserving those scores and standings. Official corrections in the ESPN feed are reflected on the next successful refresh.
 
 ## Verification
 

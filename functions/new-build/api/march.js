@@ -29,7 +29,22 @@ export async function onRequest({request,env}) {
         await db.prepare('INSERT OR IGNORE INTO links_march_tournaments(pool_id,season,definition,lock_at,revision) VALUES(?,?,?,?,1)').bind(pool.id,season,JSON.stringify(next),next.lockAt).run();
         stored=await db.prepare('SELECT * FROM links_march_tournaments WHERE pool_id=? AND season=?').bind(pool.id,season).first();tournament=JSON.parse(stored.definition);
       }}
-      if(tournament){if(!feed.ready)throw Error('Tournament feed is incomplete.');tournament={...tournament,results:mapResults(tournament,feed.events),checkedAt:feed.checkedAt};}
+      if(tournament){
+        if(!feed.ready)throw Error('Tournament feed is incomplete.');
+        // Keep a durable score snapshot for outages, without changing the
+        // frozen field, deadline or the revision used by saved entries.
+        if(!tournament.checkedAt||Date.parse(feed.checkedAt)>=Date.parse(tournament.checkedAt)){
+          tournament={...tournament,results:mapResults(tournament,feed.events),checkedAt:feed.checkedAt};
+          const definition=JSON.stringify(tournament);
+          if(definition!==stored.definition){
+            const update=await db.prepare('UPDATE links_march_tournaments SET definition=? WHERE pool_id=? AND season=? AND revision=? AND definition=?').bind(definition,pool.id,season,stored.revision,stored.definition).run();
+            if(!update.meta?.changes){
+              const latest=await db.prepare('SELECT definition FROM links_march_tournaments WHERE pool_id=? AND season=?').bind(pool.id,season).first();
+              if(latest)tournament=JSON.parse(latest.definition);
+            }
+          }
+        }
+      }
     }catch{warning=tournament?'Live results are temporarily unavailable. Showing the last confirmed tournament snapshot.':'Tournament data is temporarily unavailable. LINKS will check again automatically; no commissioner setup is needed.';}
     const closed=!!stored&&Date.now()>=Date.parse(stored.lock_at);
     if(request.method==='GET') {
