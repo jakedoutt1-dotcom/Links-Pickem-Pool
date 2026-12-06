@@ -61,7 +61,7 @@ export async function onRequest({request,env}){try{
   const members=await poolRoster(db,pool,hosted.hosted),players=members.map(({name})=>({name}));
   let entries=[];try{entries=(await db.prepare('SELECT player FROM links_cfp_brackets WHERE pool_id=? AND season=? AND submitted=1').bind(pool,season).all()).results||[]}catch(e){if(!/no such table/i.test(String(e)))throw e}
   const entrants=playoffPlayers(members,entries);
-  return json({playerCount:players.length,entryCount:entrants.length,players,entrants});
+  return json({playerCount:players.length,entryCount:entrants.length,players,entrants,access:{unlocked}});
  }
  const previous=(await db.prepare('SELECT * FROM links_cfp_games WHERE season=?').bind(season).all()).results||[];let fresh=[],warning='';
  try{fresh=await fetchPlayoffs(season)}catch(error){if(post)throw error;warning='The schedule could not refresh. Showing saved results; picking is paused until it reconnects.'}

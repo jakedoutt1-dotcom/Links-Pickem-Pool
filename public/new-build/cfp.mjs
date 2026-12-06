@@ -1,6 +1,6 @@
 import {playoffNavigation} from './cfp-navigation.mjs?v=hosted-closed1';
 import {hostedMode,hostedAdmin,eventHeaders,mountHostedEvent,shareHostedEvent} from './hosted-cfp.mjs?v=hosted-closed1';
-import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=access-draft1';
+import {mountBracket,mountSharedBracket} from './cfp-bracket-ui.mjs?v=access-status1';
 import {SLOTS,participants,BRACKET_RULES,bracketStandings,cleanBracket} from './cfp-bracket-core.mjs?v=pool-return1';
 import {cfpSeason} from './cfp-core.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,8 +21,26 @@ async function api(body,counts=false){
  if(demo){if(body?.action==='bracketSave'){demoEntry={player:'You',picks:structuredClone(body.picks),guess:body.guess,winningGuess:body.winningGuess,submitted:body.submit,version:(demoEntry?.version||0)+1};try{localStorage.setItem(practiceKey,JSON.stringify({date:demoSnapshot.date,entry:demoEntry}))}catch{throw Error('Your browser could not save this practice bracket. Check its storage settings.')}return {ok:true}}throw Error('Setup changes are disabled in the demo.');}
  const r=await fetch('./api/cfp?'+new URLSearchParams({pool,season,...(counts?{counts:1}:{})}),{method:body?'POST':'GET',headers:hostedMode?eventHeaders():{Authorization:'Bearer '+token(),'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),...(body?{body:JSON.stringify({pool,season,...body})}:{})}),j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Unable to complete this request.'),{code:j.code});return j;
 }
+function showAccessNotice(unlocked=false){
+ $('cfpAccessTitle').textContent=unlocked?'Your picks are unlocked':'Unlock to save your picks';
+ $('cfpAccessDescription').textContent=unlocked?'Your pool admin has unlocked saving for you.':'Contact your pool admin to unlock your picks.';
+ $('cfpAccessHelp').textContent=unlocked?'Choose your teams, then use Save draft or Lock in my picks. All edits close at the first playoff kickoff.':'Your choices are still on this page, but haven’t been saved. Once unlocked, try saving again before the first playoff kickoff.';
+ $('cfpAccessDismiss').textContent=unlocked?'Got it':'Keep picking';
+ if(!$('cfpAccessNotice').open)$('cfpAccessNotice').showModal();
+}
+function updateAccessStatus(unlocked){
+ const button=$('cfpAccessStatus');
+ button.hidden=demo||data?.hostView||typeof unlocked!=='boolean';
+ if(button.hidden)return;
+ data.access={...data.access,unlocked};
+ button.dataset.unlocked=String(unlocked);
+ $('cfpAccessLabel').textContent=unlocked?'Admin access: unlocked':'Admin access: locked';
+ button.onclick=()=>showAccessNotice(data.access.unlocked);
+ $('content')._bracketRefreshAccess?.();
+}
 function renderCounts(data){
  if(demo)return;
+ if(data.access)updateAccessStatus(data.access.unlocked);
  $('cfpCounts').hidden=false;
  $('cfpJoinedCount').textContent=Number(data.playerCount??data.bracket?.standings?.rows.length??0);
  $('cfpEnteredCount').textContent=Number(data.entryCount??data.bracket?.standings?.rows.filter(r=>r.submitted).length??0);
@@ -50,16 +68,26 @@ function render(){
  if(!demo&&data.admin&&!hostedMode){const share=document.createElement('button');share.type='button';share.textContent='Share pool';share.onclick=async()=>{share.disabled=true;try{await (await import('./invite-qr.mjs?v=cfp-share1')).openInviteQR(pool,{game:'cfp'})}catch(error){$('message').textContent=error.message}finally{share.disabled=false}};$('tabs').append(share);}
  const accessPanel=$('playerAccess');accessPanel.hidden=demo||!data.admin||hostedMode;
  if(!accessPanel.hidden){
-  accessPanel.innerHTML='<details><summary>Manage player access</summary><p>Unlock each player when they are ready to enter this playoff pool. Access applies to this season only. Unlocking does not extend the first-kickoff deadline.</p><div class="table-wrap"><table><thead><tr><th>Player</th><th>Access</th><th>Action</th></tr></thead><tbody>'+(data.access?.players||[]).map((p,i)=>'<tr><td>'+esc(p.name)+'</td><td>'+(p.unlocked?'Unlocked':'Waiting for commissioner')+'</td><td><button type="button" data-access-index="'+i+'">'+(p.unlocked?'Lock picks':'Unlock picks')+'</button></td></tr>').join('')+'</tbody></table></div><p id="accessStatus" role="status"></p></details>';
+  accessPanel.innerHTML='<details><summary>Manage player access</summary><p>Unlock each player when they are ready to enter this playoff pool. Access applies to this season only. Unlocking does not extend the first-kickoff deadline.</p><div class="table-wrap"><table><thead><tr><th>Player</th><th>Access</th><th>Action</th></tr></thead><tbody>'+(data.access?.players||[]).map((p,i)=>'<tr><td>'+esc(p.name)+'</td><td><span class="cfp-access-tag" data-unlocked="'+p.unlocked+'">'+(p.unlocked?'Unlocked':'Locked')+'</span></td><td><button type="button" data-access-index="'+i+'">'+(p.unlocked?'Lock picks':'Unlock picks')+'</button></td></tr>').join('')+'</tbody></table></div><p id="accessStatus" role="status"></p></details>';
   accessPanel.querySelectorAll('[data-access-index]').forEach(button=>button.onclick=async()=>{
    const player=data.access.players[Number(button.dataset.accessIndex)];
    accessPanel.querySelectorAll('button').forEach(b=>b.disabled=true);
-   try{await api({action:'playerAccess',player:player.name,unlocked:!player.unlocked});await load();accessPanel.querySelector('details').open=true;accessPanel.querySelector('#accessStatus').textContent=player.name+' — picks '+(player.unlocked?'locked.':'unlocked.');}
+   const unlocked=!player.unlocked;
+   try{
+    await api({action:'playerAccess',player:player.name,unlocked});
+    if($('content')._bracketHasChanges?.()){
+     player.unlocked=unlocked;
+     if(player.name===data.player)updateAccessStatus(unlocked);
+     const tag=button.closest('tr').querySelector('.cfp-access-tag');tag.dataset.unlocked=String(unlocked);tag.textContent=unlocked?'Unlocked':'Locked';
+     button.textContent=unlocked?'Lock picks':'Unlock picks';accessPanel.querySelectorAll('button').forEach(b=>b.disabled=false);
+    }else await load();
+    accessPanel.querySelector('details').open=true;accessPanel.querySelector('#accessStatus').textContent=player.name+' — picks '+(unlocked?'unlocked.':'locked.');
+   }
    catch(error){accessPanel.querySelector('#accessStatus').textContent=error.message;accessPanel.querySelectorAll('button').forEach(b=>b.disabled=false);}
   });
  }
  if(view==='player-bracket'){mountSharedBracket({root:$('content'),data,player:bracketPlayer,showBracket:showPlayerBracket,onBack:()=>{view='standings';render()}});return;}
- if(mountBracket({root:$('content'),data,view,api,reload:load,demo,notifyAccessLocked:()=>{if(!$('cfpAccessNotice').open)$('cfpAccessNotice').showModal()},showBracket:showPlayerBracket,navigation:playoffNavigation(q,{pool,season}),showPicks:player=>{view='compare';$('content')._comparePlayer=player;render();}}))return;
+ if(mountBracket({root:$('content'),data,view,api,reload:load,demo,notifyAccessLocked:()=>{updateAccessStatus(false);showAccessNotice(false)},showBracket:showPlayerBracket,navigation:playoffNavigation(q,{pool,season}),showPicks:player=>{view='compare';$('content')._comparePlayer=player;render();}}))return;
  if(!demo&&!data.bracket?.config){$('content').innerHTML='<h2>Waiting for the official lineup</h2><p>The confirmed teams and schedule will appear automatically.</p>';return;}
  if(!demo&&data.games.some(g=>/first round/i.test(g.title)&&g.tbd)){
   const teams=data.bracket.config.teams;

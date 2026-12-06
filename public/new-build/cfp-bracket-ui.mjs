@@ -17,7 +17,7 @@ export function mountBracket({root,data,view,api,reload,demo,navigation,showPick
  const state=data.bracket;if(!state)return false;
  const pending=!state.config;
  const cfg=state.config||{teams:Array.from({length:12},(_,i)=>({id:'pending-seed-'+(i+1),seed:i+1,name:'Seed '+(i+1),placeholder:true})),deadline:null};
- const accessLocked=!demo&&data.access?.unlocked===false;
+ let accessLocked=!demo&&data.access?.unlocked===false;
  const editingClosed=()=>readOnly||data.hostView||pending||state.locked||!data.available||(!demo&&Date.now()>=Date.parse(cfg.deadline));
  let disabled=editingClosed();
  const deadline=pending?'Not announced':new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Chicago'}).format(new Date(cfg.deadline))+' Central';
@@ -126,9 +126,17 @@ export function mountBracket({root,data,view,api,reload,demo,navigation,showPick
   const observer=new ResizeObserver(drawConnections);observer.observe(root.querySelector('.cfp-bracket'));let frame=requestAnimationFrame(drawConnections);
   const unload=e=>{if(dirty&&!demo&&!editingClosed()){e.preventDefault();e.returnValue='';}};
   window.addEventListener('beforeunload',unload);
-  root._bracketCleanup=()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('beforeunload',unload);root._bracketHasChanges=null};
+  root._bracketCleanup=()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('beforeunload',unload);root._bracketHasChanges=null;root._bracketRefreshAccess=null};
   root._bracketHasChanges=()=>dirty&&!demo&&!editingClosed();
   if(readOnly){root.querySelector('#cfpBracketPlayer').onchange=e=>showBracket(e.target.value);root.querySelector('[data-bracket-back]').onclick=onBack;return;}
+  root._bracketRefreshAccess=()=>{
+   accessLocked=!demo&&data.access?.unlocked===false;
+   updateProgress();
+   if(!editingClosed()){
+    root.querySelector('.cfp-budget').textContent=accessLocked?'Choose teams now · Admin unlock required to save.':demo?'Practice · Saves on this device':'Edits close: '+deadline;
+    const copy=root.querySelector('.cfp-save-copy small');if(copy)copy.textContent=accessLocked?'Not saved · Ask your pool admin to unlock saving.':'Edits allowed until the first playoff kickoff.';
+   }
+  };
   updateProgress();
   const next=root.querySelector('#bracketNext');if(next)next.onclick=nextMissing;
   root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{

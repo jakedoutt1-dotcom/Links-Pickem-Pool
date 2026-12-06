@@ -22,7 +22,7 @@ test('Joined names use pool display names, require membership, and refresh witho
   assert.equal(state.data.access.unlocked,false,'Joining does not unlock picks');
   const before=feedCalls,counts=await get();
   assert.equal(counts.status,200);assert.deepEqual(counts.data.players,state.data.players);assert.equal(feedCalls,before,'Roster polling never calls the sports provider');
-  assert.deepEqual(Object.keys(counts.data).sort(),['entrants','entryCount','playerCount','players']);assert.deepEqual(counts.data.entrants,[]);
+  assert.deepEqual(Object.keys(counts.data).sort(),['access','entrants','entryCount','playerCount','players']);assert.deepEqual(counts.data.entrants,[]);assert.deepEqual(counts.data.access,{unlocked:false},'Polling exposes only the current player’s admin access');
   assert.equal(counts.headers.get('Cache-Control'),'no-store');
   assert.deepEqual(await get(null).then(r=>r.status),401);assert.equal((await get('outsider')).status,401);
   assert.deepEqual((await get('outsider',2)).data.players,[{name:'Other'}],'No cross-pool names');

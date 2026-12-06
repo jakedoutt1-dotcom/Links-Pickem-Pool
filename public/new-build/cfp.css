@@ -193,3 +193,12 @@
 .cfp-access-notice p+p{font-size:14px;color:#c1d0d9}
 .cfp-access-notice form{margin:20px 0 0}
 .cfp-access-notice button{width:100%;min-height:44px;background:#edc466;color:#111c24;font-weight:700}
+
+.cfp-access-status[hidden]{display:none}
+.cfp-access-status{display:inline-flex;align-items:center;gap:9px;margin:0 0 10px;padding:9px 12px;min-height:44px;font-size:13px;text-align:left}
+.cfp-access-light,.cfp-access-tag::before{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff8e8e;box-shadow:0 0 8px #ff8e8e55;flex:none}
+.cfp-access-status[data-unlocked="false"],.cfp-access-tag[data-unlocked="false"]{color:#ffb0b0;border-color:#b26262}
+.cfp-access-status[data-unlocked="true"],.cfp-access-tag[data-unlocked="true"]{color:#a2efb6;border-color:#568b67}
+.cfp-access-status[data-unlocked="true"] .cfp-access-light,.cfp-access-tag[data-unlocked="true"]::before{background:#6ee793;box-shadow:0 0 8px #6ee79355}
+.cfp-access-tag{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.cfp-access-tag::before{content:""}

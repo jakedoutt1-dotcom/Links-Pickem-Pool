@@ -16,7 +16,7 @@ try{for(const width of [390,1280]){
  await page.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());if(u.hostname==='a.espncdn.com'){const id=u.pathname.match(/\/(\d+)\.png$/)?.[1];return id&&existsSync('output/cfp-selection-2026/logos/'+id+'.png')?route.fulfill({path:'output/cfp-selection-2026/logos/'+id+'.png',contentType:'image/png'}):route.abort()}
   if(u.origin!==origin)return route.abort();
-  if(u.pathname.endsWith('/api/cfp')){if(req.method()==='POST'){if(!state.access.unlocked)return route.fulfill({status:403,json:{code:'PICKS_ACCESS_LOCKED',error:'Contact your pool admin to unlock saving your playoff picks.'}});saved=JSON.parse(req.postData());assert.equal(saved.action,'bracketSave');state.bracket.entry={...saved,player:'Cowboy',submitted:saved.submit,version:1};return route.fulfill({json:{ok:true}})}return route.fulfill({json:state})}
+  if(u.pathname.endsWith('/api/cfp')){if(req.method()==='POST'){const body=JSON.parse(req.postData());if(body.action==='playerAccess'){assert(state.admin);const player=state.access.players.find(p=>p.name===body.player);player.unlocked=body.unlocked;if(body.player===state.player)state.access.unlocked=body.unlocked;return route.fulfill({json:{ok:true}})}if(!state.access.unlocked)return route.fulfill({status:403,json:{code:'PICKS_ACCESS_LOCKED',error:'Contact your pool admin to unlock saving your playoff picks.'}});saved=JSON.parse(req.postData());assert.equal(saved.action,'bracketSave');state.bracket.entry={...saved,player:'Cowboy',submitted:saved.submit,version:1};return route.fulfill({json:{ok:true}})}return route.fulfill({json:state})}
   if(u.pathname.includes('/api/'))return route.fulfill({json:{}});
   const file=resolve(root,'.'+decodeURIComponent(u.pathname));return existsSync(file)?route.fulfill({body:readFileSync(file),contentType:({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'}[extname(file)]||'application/octet-stream')}):route.fulfill({status:404,body:''});
  });
@@ -29,6 +29,10 @@ try{for(const width of [390,1280]){
  for(const [slot,names]of Object.entries(pairs))for(const name of names)assert((await page.locator('[data-slot='+slot+']').innerText()).includes(name));
  await page.getByRole('button',{name:'Live scores',exact:true}).click();await page.getByRole('heading',{name:'Official first-round matchups',exact:true}).waitFor();assert.equal(await page.locator('#content .cfp-entry').count(),4);assert.doesNotMatch(await page.locator('#content').innerText(),/TBD/);await page.getByRole('button',{name:'Full bracket',exact:true}).click();
  mkdirSync('output/cfp-selection-2026/browser',{recursive:true});await page.screenshot({path:'output/cfp-selection-2026/browser/official-'+width+'.png'});
+ assert.equal(await page.locator('#playerAccess').isHidden(),true,'Players cannot see commissioner unlock controls');
+ assert.equal(await page.locator('#cfpAccessStatus').getAttribute('data-unlocked'),'false');
+ assert.equal(await page.locator('.cfp-access-light').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 142, 142)');
+ await page.locator('#cfpAccessStatus').click();await page.getByRole('dialog',{name:'Unlock to save your picks'}).waitFor();await page.getByRole('button',{name:'Keep picking',exact:true}).click();
  assert.equal(await page.locator('#cfpAccessNotice').isVisible(),false,'No popup interrupts choosing teams');
  await page.locator('[data-slot=r8] [data-pick="252"]').click();
  await page.getByRole('button',{name:'Save draft',exact:true}).click();
@@ -55,6 +59,13 @@ try{for(const width of [390,1280]){
  for(const slot of SLOTS)await checkHighlight(slot);
  assert.equal(await page.locator('#championshipGuess').inputValue(),'52');assert.equal(await page.locator('#championshipWinnerGuess').inputValue(),'28');
  state.access.unlocked=true;
+ await page.clock.fastForward(30000);
+ await page.waitForFunction(()=>document.querySelector('#cfpAccessStatus').dataset.unlocked==='true');
+ assert.equal(await page.locator('.cfp-access-light').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(110, 231, 147)');
+ assert.doesNotMatch(await page.locator('#bracketStatus').innerText(),/Contact your pool admin/);
+ await page.locator('#cfpAccessStatus').click();await page.getByRole('dialog',{name:'Your picks are unlocked'}).waitFor();await page.getByRole('button',{name:'Got it',exact:true}).click();
+ for(const slot of SLOTS)await checkHighlight(slot);
+
  await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();assert.equal(Object.keys(saved.picks).length,11);assert.equal(saved.pool,'26');
  await page.reload();await page.getByText('Your picks are saved and entered.',{exact:true}).waitFor();
  for(const slot of SLOTS)await checkHighlight(slot);
@@ -62,5 +73,17 @@ try{for(const width of [390,1280]){
  await page.locator('[data-slot=r8] [data-pick="84"]').click();assert.equal(await page.locator('[data-slot=r8] [data-pick="252"]').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('[data-slot=r8] [data-pick="84"]').getAttribute('aria-pressed'),'true');await checkHighlight(SLOTS[0]);
  await page.locator('[data-jump-round="3"]').click();
  await page.screenshot({path:'output/cfp-selection-2026/browser/championship-'+width+'.png'});
+ state.admin=true;state.access.players=[{name:'Cowboy',unlocked:true},{name:'Buddy',unlocked:false}];
+ await page.reload();await page.locator('#playerAccess summary').click();
+ assert.equal(await page.locator('#playerAccess .cfp-access-tag[data-unlocked=true]').innerText(),'Unlocked');
+ assert.equal(await page.locator('#playerAccess .cfp-access-tag[data-unlocked=false]').innerText(),'Locked');
+ assert.equal(await page.getByRole('button',{name:'Unlock picks',exact:true}).count(),1,'Only admin view exposes unlock actions');
+ await page.locator('[data-slot=r8] [data-pick="84"]').click();
+ await page.getByRole('button',{name:'Lock picks',exact:true}).click();await page.getByText('Cowboy — picks locked.',{exact:true}).waitFor();
+ assert.equal(await page.locator('#cfpAccessStatus').getAttribute('data-unlocked'),'false');
+ assert.equal(await page.locator('[data-slot=r8] [data-pick="84"]').getAttribute('aria-pressed'),'true','Admin access changes also preserve their own unsaved picks');
+ await page.locator('#playerAccess tr').filter({hasText:'Cowboy'}).getByRole('button',{name:'Unlock picks',exact:true}).click();await page.getByText('Cowboy — picks unlocked.',{exact:true}).waitFor();
+ assert.equal(await page.locator('#cfpAccessStatus').getAttribute('data-unlocked'),'true');
+ await page.screenshot({path:'output/cfp-selection-2026/browser/access-status-'+width+'.png'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await page.close();console.log('PASS '+width+'px actual 2026 seeds, names, records, loaded logos, official pairs and all-11-pick submission');
 }}finally{await browser.close()}
