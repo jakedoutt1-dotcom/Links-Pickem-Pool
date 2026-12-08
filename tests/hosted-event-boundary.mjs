@@ -9,3 +9,8 @@ test('Separate pool pages do not mount host/sponsor displays or setup controls',
  assert.match(read('march-app.mjs'),/if\(hostedMarchMode\)/);
  assert.match(read('march-challenge-admin.html'),/challengeAdmin/);
 });
+
+test('Hosted challenge promotion stays out of ordinary pool Locker Rooms',()=>{
+ assert.doesNotMatch(read('control-center.html'),/lockerMarchChallenge|march-promo\.mjs/);
+ assert.match(read('index.html'),/march-challenge\.html/);
+});
