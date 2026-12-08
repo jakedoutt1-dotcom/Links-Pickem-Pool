@@ -127,6 +127,7 @@ function scoreboard(week) {
       await page.waitForFunction(()=>document.querySelector('#slate [data-g="event-3"]'));
       assert.equal(await page.locator('#slate button:disabled').count(),2,'Historical week remains locked');
       assert.equal(posts.length,4,'Loading history must not save anything');
+      await page.route(origin+'/new-build/compare-picks.html?pool=test-pool&week=3',r=>r.fulfill({contentType:'text/html',body:'<p>History navigation destination</p>'}));await page.locator('[data-nfl-nav=compare]').click();await page.waitForURL(u=>u.pathname.endsWith('/compare-picks.html')&&u.searchParams.get('week')==='3');assert.equal(new URL(page.url()).searchParams.get('pool'),'test-pool','Navigation preserves the current pool and chosen historical week');
       assert.ok(reads.some(url=>url.searchParams.get('player')==='Bob'&&url.searchParams.get('week')==='5'));
       await page.evaluate(()=>localStorage.setItem('links-player-role','commissioner'));
       for(const file of ['compare-picks.html','pick-tools.html']){

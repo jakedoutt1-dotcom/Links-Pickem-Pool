@@ -9,7 +9,7 @@
  async function boot(){
   if(!realPool())return;
   try{
-   await load('linksNflSharedNav','./nfl-rewrite/navigation.js?v='+V,()=>!!window.LINKS_NFL_NAV);
+   await load('linksNflSharedNav','./nfl-rewrite/navigation.js?v=pick-polish1-'+V,()=>!!window.LINKS_NFL_NAV);
    document.getElementById('tutorial')?.remove();
    document.querySelectorAll('main .tabs,.tabs.nfl-tabs,#nflnav,.nflnav').forEach(x=>{if(!x.classList.contains('links-nfl-shared-nav'))x.remove()});
    const before=document.querySelector('.week-nav')||document.querySelector('main .card')?.firstElementChild||document.querySelector('main');
