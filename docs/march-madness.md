@@ -56,7 +56,7 @@ The campaign has Hosted by and Presented by name/logo/link slots, supporting spo
 
 Only verified LINKS accounts join the hosted event, once per account. Joining links the dedicated pool into the Locker Room and enables that player's bracket. Private pool sessions cannot impersonate hosted members. Owner preview is read only. A hosted save includes the loaded canonical player and is rejected if the account has changed, even at the same entry version. Leaving and explicitly rejoining restores the original canonical entry without duplicating membership.
 
-Private March and NFL Playoff pools can configure their own restaurant host, sponsors and prizes at `/new-build/event-branding.html?pool=POOL_ID&game=march` or `game=playoff`. Only that pool's admin or the LINKS owner can edit the versioned settings. This does not create a public hosted event or alter picks, membership or scoring.
+Restaurant host, sponsor and prize displays belong to the separate LINKS-hosted challenge. Regular March and NFL Playoff pool pages do not mount those displays or expose host setup controls. Existing pool identities, memberships and entries remain independent.
 
 The NCAA's 2027 field contains 76 teams and 12 Opening Round games. LINKS retains the main 64-team / 63-game competition. Registration may open early; picks wait for the 32 resolved main-round matchups and official regional paths. The main bracket locks at its actual first Round of 64 tip-off, not a guessed time. See the [official NCAA 2027 schedule](https://www.ncaa.com/news/basketball-men/article/2026-05-07/2027-march-madness-mens-ncaa-tournament-schedule-dates).
 
