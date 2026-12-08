@@ -45,13 +45,17 @@ export async function formatRequest(context,dispatch=legacy){
    if(!admin&&locked)visible.officialAnswers=settings.officialAnswers||'';
    return json({...state,settings:visible,locked,active,role:session.role,viewer:session.player_name,game,version,scores:locked?state.scores:[]});
   }
-  const week=Number(url.searchParams.get('week')||19);if(![19,20,21,22].includes(week))return json({error:'Choose a postseason round.'},400);
-  const slateResponse=await call('special/nfl-week',null,{gameType:game,week}),slate=await slateResponse.json();if(!slateResponse.ok)return json(slate,slateResponse.status);
-  const history=(state.history||[]).filter(r=>r.playerName===session.player_name),entry=history.find(r=>Number(r.periodKey)===week)?.entry||{},submittedAt=history.find(r=>Number(r.periodKey)===week)?.submittedAt||null;
-  const first=Math.min(...(slate.games||[]).map(g=>Date.parse(g.kickoff))),locked=!slate.games?.length||!Number.isFinite(first)||Date.now()>=first||(slate.games||[]).some(g=>g.completed);
-  const slates=new Map([[week,slate.games||[]]]);await Promise.all([19,20,21,22].filter(w=>w!==week).map(async w=>{try{const response=await call('special/nfl-week',null,{gameType:game,week:w}),data=await response.json();slates.set(w,response.ok?data.games||[]:[])}catch{slates.set(w,[])}}));
+  const automatic=url.searchParams.get('week')==='auto';let week=automatic?19:Number(url.searchParams.get('week')||19);if(![19,20,21,22].includes(week))return json({error:'Choose a postseason round.'},400);
+  const slates=new Map(),failures=new Map();await Promise.all([19,20,21,22].map(async w=>{try{const response=await call('special/nfl-week',null,{gameType:game,week:w}),body=await response.json();slates.set(w,response.ok?body.games||[]:[]);if(!response.ok)failures.set(w,{body,status:response.status})}catch{slates.set(w,[]);failures.set(w,{body:{error:'Playoff schedule unavailable. Refresh to try again.'},status:503})}}));
+  if(automatic){week=[19,20,21,22].find((w,i)=>slates.get(w).length!==[6,4,2,1][i]||slates.get(w).some(g=>!g.completed))||22;}
+  if(failures.has(week)){const failure=failures.get(week);return json(failure.body,failure.status);}
+  const slate={games:slates.get(week)||[]},history=(state.history||[]).filter(r=>r.playerName===session.player_name),entry=history.find(r=>Number(r.periodKey)===week)?.entry||{},submittedAt=history.find(r=>Number(r.periodKey)===week)?.submittedAt||null;
+  const first=Math.min(...slate.games.map(g=>Date.parse(g.kickoff))),locked=!slate.games.length||!Number.isFinite(first)||Date.now()>=first||slate.games.some(g=>g.completed);
   const tiebreak=await playoffTiebreak({db,pool:pool.id,player:session.player_name,slates,state});
-  return json({...state,game,role:session.role,viewer:session.player_name,active,week,games:slate.games||[],myEntry:entry,mySubmittedAt:submittedAt,locked,version,scores:tiebreak.scores,tiebreak:{...tiebreak,scores:undefined}});
+  const roundPublic=!!slate.games?.length&&Number.isFinite(first)&&Date.now()>=first;
+  let roundEntries=[];
+  if(roundPublic){const rows=(await db.prepare("SELECT player_name,entry_json,submitted_at FROM special_game_period_entries WHERE pool_id=? AND game_type='playoff' AND period_key=? ORDER BY player_name").bind(pool.id,String(week)).all()).results||[];roundEntries=rows.flatMap(row=>{try{const saved=JSON.parse(row.entry_json);return [{playerName:row.player_name,picks:Array.isArray(saved.picks)?saved.picks:[],submittedAt:row.submitted_at}]}catch{return []}});}
+  return json({...state,pool:{id:pool.id,name:pool.name},game,role:session.role,viewer:session.player_name,active,week,games:slate.games||[],myEntry:entry,mySubmittedAt:submittedAt,locked,version,serverNow:new Date().toISOString(),postseason:[19,20,21,22].map(w=>({week:w,games:slates.get(w)||[]})),roundPublic,roundEntries,scores:tiebreak.scores,tiebreak:{...tiebreak,scores:undefined}});
  }
  if(action==='settings'||action==='grade'){
   if(!admin)return json({error:'Commissioner only.'},403);

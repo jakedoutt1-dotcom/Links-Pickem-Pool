@@ -15,7 +15,7 @@ try{for(const width of [1280,390]){
   if(url.origin!==origin)return route.fulfill({json:{events:[]}});
   if(url.pathname.endsWith('/api/pool-format')){
    const token=(req.headers().authorization||'').replace('Bearer ',''),body=req.method()==='POST'?req.postDataJSON():null;
-   try{const {status,...data}=await fx.call(url.searchParams.get('game'),url.searchParams.get('action'),body,token,Number(url.searchParams.get('week')),{sport:url.searchParams.get('sport')||'nfl'});return route.fulfill({status,json:data})}catch(e){errors.push(e.stack);return route.fulfill({status:500,json:{error:e.message}})}
+   try{const {status,...data}=await fx.call(url.searchParams.get('game'),url.searchParams.get('action'),body,token,url.searchParams.get('week')==='auto'?'auto':Number(url.searchParams.get('week')),{sport:url.searchParams.get('sport')||'nfl'});return route.fulfill({status,json:data})}catch(e){errors.push(e.stack);return route.fulfill({status:500,json:{error:e.message}})}
   }
   if(url.pathname.endsWith('/api/login-transition'))return route.fulfill({json:{phase:'off'}});
   if(url.pathname.endsWith('/api/pool-games'))return route.fulfill({json:{games:[{key:'squares',name:'Squares'},{key:'props',name:'Props'},{key:'playoff',name:'Playoffs'}]}});
@@ -75,7 +75,7 @@ fx.runtime.collegeSlate=[{...fx.runtime.slate[0],id:'college-one',eventId:'colle
  await page.locator('#playoffRound').selectOption('22');await page.getByRole('heading',{name:'Super Bowl',exact:true}).waitFor();await page.locator('[name="pick0"][value="BUF"]').check();await page.locator('[name="championshipTotal"]').fill('52');await page.locator('[name="championshipWinner"]').fill('28');await page.getByRole('button',{name:'Save round picks',exact:true}).click();await saved();await page.reload();await page.getByText('Your pool is up to date.',{exact:true}).waitFor();assert.equal(await page.locator('[name="championshipTotal"]').inputValue(),'52');assert.equal(await page.locator('[name="championshipWinner"]').inputValue(),'28');
  fx.runtime.slate=[{...fx.runtime.slate[0],kickoff:'2020-01-01',completed:true,winner:'BUF',awayScore:20,homeScore:10}];
  await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByText('Your pool is up to date.',{exact:true}).waitFor();assert.equal(await page.locator('[name="pick0"]:enabled').count(),0);
- await page.getByRole('button',{name:'Standings',exact:true}).click();assert.match(await page.locator('tbody').textContent(),/Alice/);assert.equal(await page.locator('.playoff-leaderboard tbody tr').first().locator('td').nth(1).textContent(),'3');
+ await page.getByRole('button',{name:'Leaderboard',exact:true}).click();assert.match(await page.locator('tbody').textContent(),/Alice/);assert.equal(await page.locator('.playoff-leaderboard tbody tr').first().locator('td').nth(1).textContent(),'3');
  await page.goto(origin+'/new-build/control-center.html?pool=1');await page.locator('#topGameGrid .game-plaque').first().waitFor();assert.equal(await page.getByRole('button',{name:'Test pool · Squares',exact:true}).isEnabled(),true);assert.equal(await page.getByRole('button',{name:'Test pool · Playoffs',exact:true}).isEnabled(),true);assert.equal(await page.getByRole('button',{name:'Test pool · Props',exact:true}).isEnabled(),true);
  assert.deepEqual(errors,[]);fx.db.raw.close();await context.close();console.log('PASS '+width+'px complete Squares, Props and Playoffs player/commissioner flows against database handlers');
  }}finally{await browser.close()}

@@ -14,12 +14,12 @@ try{for(const width of [320,390,1280]){
   if(u.hostname==='a.espncdn.com')return route.fulfill({path:resolve(root,'links-small-logo.png'),contentType:'image/png'});
   if(u.origin!==origin)return route.fulfill({json:{season:{type:3},week:{number:2},events:[]}});
   if(u.pathname.endsWith('/api/pool-format')){
-   const week=Number(u.searchParams.get('week'));if(req.method()==='GET'&&failLoad)return route.fulfill({status:503,json:{error:'Round unavailable. Your current card is still here.'}});
+   const week=u.searchParams.get('week')==='auto'?20:Number(u.searchParams.get('week'));if(req.method()==='GET'&&failLoad)return route.fulfill({status:503,json:{error:'Round unavailable. Your current card is still here.'}});
    if(req.method()==='POST'){
     const body=req.postDataJSON();if(failSave)return route.fulfill({status:503,json:{error:'Save failed. Your selections are still here.'}});
     writes.push(body);entries.set(body.entry.week,structuredClone(body.entry));return route.fulfill({json:{ok:true}});
    }
-   return route.fulfill({json:{active:true,role:'player',viewer:'Alice',pool:{name:'Private playoff pool'},version:'test',settings:{wildCardPoints:1,divisionalPoints:2,conferencePoints:4,superBowlPoints:8},games:games[week]||[],myEntry:entries.get(week)||{},mySubmittedAt:entries.has(week)?'2089-12-01T10:00:00Z':null,locked,entryCount:entries.size,scores:[{rank:1,playerName:'Alice',score:30,correct:13,rounds:[19,20,21,22].map(w=>({week:w,score:counts[w],graded:counts[w],picks:counts[w]})),totalGuess:locked?52:null,winningGuess:locked?28:null},{rank:2,playerName:'Player <script>unsafe</script>',score:12,correct:8,rounds:[]}]}});
+   return route.fulfill({json:{week,active:true,role:'player',viewer:'Alice',pool:{name:'Private playoff pool'},version:'test',settings:{wildCardPoints:1,divisionalPoints:2,conferencePoints:4,superBowlPoints:8},games:games[week]||[],myEntry:entries.get(week)||{},mySubmittedAt:entries.has(week)?'2089-12-01T10:00:00Z':null,locked,entryCount:entries.size,scores:[{rank:1,playerName:'Alice',score:30,correct:13,rounds:[19,20,21,22].map(w=>({week:w,score:counts[w],graded:counts[w],picks:counts[w]})),totalGuess:locked?52:null,winningGuess:locked?28:null},{rank:2,playerName:'Player <script>unsafe</script>',score:12,correct:8,rounds:[]}]}});
   }
   if(u.pathname.includes('/api/'))return route.fulfill({json:{}});
   const file=resolve(root,'.'+decodeURIComponent(u.pathname));if(!existsSync(file))return route.fulfill({status:404,body:''});
@@ -31,7 +31,7 @@ try{for(const width of [320,390,1280]){
  assert.equal(await page.locator('[data-playoff-week]').count(),4);assert.equal(await page.locator('.format-match').count(),4);
  assert(await page.locator('[data-playoff-week]').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth&&n.getBoundingClientRect().left>=0)));
  assert((await page.locator('.format-hero').boundingBox()).height<(width<600?150:170));
- await page.locator('[data-playoff-week="19"]').click();await page.getByRole('heading',{name:'Wild Card',exact:true}).waitFor();assert.equal(await page.locator('.format-match').count(),6);
+ await page.locator('[data-playoff-week="19"]').click();await page.getByRole('heading',{name:'Wild Card',exact:true}).waitFor();assert.equal(await page.locator('.format-match').count(),6);mkdirSync('output/playoff-review',{recursive:true});await page.screenshot({path:'output/playoff-review/entry-'+width+'.png'});
  assert.match(await page.locator('.format-match').first().innerText(),/Buffalo Bills/);assert.match(await page.locator('.format-match').first().innerText(),/12-5/);
  assert.equal(await page.locator('.playoff-save').evaluate(el=>getComputedStyle(el).position),'static');
  for(let i=0;i<6;i++)await page.locator('[name="pick'+i+'"][value=BUF]').check();
