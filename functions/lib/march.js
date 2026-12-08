@@ -10,7 +10,7 @@ async function day(date) {
 }
 export function parseEvent(event) {
   const competition=event.competitions?.[0], note=(competition?.notes||[]).map(n=>n.headline||'').join(' ');
-  if(!/\b(?:NCAA )?Men[’']s Basketball Championship\b/i.test(note)||/First Four|play.in/i.test(note)) return null;
+  if(!/\b(?:NCAA )?Men[’']s Basketball Championship\b/i.test(note)||/First Four|Opening Round|play.in/i.test(note)) return null;
   const region=REGIONS.find(r=>new RegExp('\\b'+r+' Region','i').test(note))||'Final Four';
   const round=/1st Round|First Round|Round of 64/i.test(note)?1:/2nd Round|Second Round|Round of 32/i.test(note)?2:/Sweet 16|Regional Semifinal/i.test(note)?3:/Elite (8|Eight)|Regional Final/i.test(note)?4:/Final Four|National Semifinal/i.test(note)?5:/National Championship/i.test(note)?6:0;
   if(!round) return null;
@@ -58,10 +58,25 @@ export function mapResults(tournament,events) {
   }
   return out;
 }
+// Missing or unfinished feed rows must not erase a confirmed final. A new
+// completed result can still correct its winner or score on the next refresh.
+export function refreshResults(tournament,events) {
+  const results=mapResults(tournament,events),preserved=[];
+  const scored=r=>r?.teams?.length===2&&r.teams.every(t=>Number.isFinite(t.score));
+  for(const game of tournament.games){
+    const previous=tournament.results?.[game.id],next=results[game.id];
+    if(previous?.completed&&previous.winner&&(!next?.completed||!next.winner||(scored(previous)&&!scored(next)))){
+      results[game.id]=previous;preserved.push(game.id);
+    }
+  }
+  return {results,preserved};
+}
 export async function ensureSchema(db) {
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS links_march_tournaments (pool_id INTEGER NOT NULL, season INTEGER NOT NULL, definition TEXT NOT NULL, lock_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(pool_id,season))'),
-    db.prepare('CREATE TABLE IF NOT EXISTS links_march_entries (pool_id INTEGER NOT NULL, season INTEGER NOT NULL, player_name TEXT NOT NULL COLLATE NOCASE, picks_json TEXT NOT NULL, tie INTEGER, submitted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, PRIMARY KEY(pool_id,season,player_name))')
+    db.prepare('CREATE TABLE IF NOT EXISTS links_march_entries (pool_id INTEGER NOT NULL, season INTEGER NOT NULL, player_name TEXT NOT NULL COLLATE NOCASE, picks_json TEXT NOT NULL, tie INTEGER, submitted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, PRIMARY KEY(pool_id,season,player_name))'),
+    db.prepare('CREATE TRIGGER IF NOT EXISTS links_march_entry_rename AFTER UPDATE OF name ON pool_players BEGIN UPDATE links_march_entries SET player_name=NEW.name WHERE pool_id=OLD.pool_id AND player_name=OLD.name; END'),
+    db.prepare('CREATE TRIGGER IF NOT EXISTS links_march_entry_remove AFTER DELETE ON pool_players BEGIN DELETE FROM links_march_entries WHERE pool_id=OLD.pool_id AND player_name=OLD.name; END')
   ]);
   const columns=await db.prepare('PRAGMA table_info(links_march_entries)').all();
   if(!columns.results.some(c=>c.name==='winning_tie')){

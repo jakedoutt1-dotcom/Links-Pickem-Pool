@@ -7,6 +7,8 @@ const base='https://linkspickempools.com/new-build/';
 assert.equal(publicInvite('./dead-air.html?room=ABCDEF1234&token=secret&display=host#display=private',base),base+'dead-air.html?room=ABCDEF1234');
 assert.throws(()=>publicInvite('https://evil.example/join?qr=secret',base));assert.throws(()=>publicInvite('./dead-air.html',base));
 assert.equal(publicInvite('./join.html?qr=abcdefghij&game=cfp&pool=PRIVATE&token=SECRET#host',base),base+'join.html?qr=abcdefghij&game=cfp');
+assert.equal(publicInvite('./join.html?qr=abcdefghij&game=march&pool=PRIVATE&token=SECRET',base),base+'join.html?qr=abcdefghij&game=march');
+assert.equal(publicInvite('./join.html?qr=abcdefghij&game=playoff&pool=PRIVATE&token=SECRET',base),base+'join.html?qr=abcdefghij&game=playoff');
 assert.equal(publicInvite('./join.html?qr=abcdefghij&game=untrusted',base),base+'join.html?qr=abcdefghij');
 assert.equal(publicInvite('./dead-air.html?room=ABCDEF1234&game=cfp',base),base+'dead-air.html?room=ABCDEF1234');
 assert.throws(()=>publicInvite('./join.html?game=cfp',base),'Game context cannot replace an invitation');

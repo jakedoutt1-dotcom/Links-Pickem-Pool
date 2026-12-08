@@ -3,7 +3,7 @@ export function publicInvite(value,base=location.href){
  const source=new URL(value,base),home=new URL(base);if(source.origin!==home.origin)throw Error('Use a LINKS invitation from this site.');
  const allowed=['room','qr','invite'],url=new URL(source.pathname,home.origin);for(const key of allowed){const v=source.searchParams.get(key);if(v)url.searchParams.set(key,v)}
  if(!url.searchParams.size)throw Error('Create a room or invitation first.');
- if(/\/(join|join-pool)\.html$/.test(url.pathname)&&(url.searchParams.has('qr')||url.searchParams.has('invite'))&&source.searchParams.get('game')==='cfp')url.searchParams.set('game','cfp');
+ if(/\/(join|join-pool)\.html$/.test(url.pathname)&&(url.searchParams.has('qr')||url.searchParams.has('invite'))&&['cfp','march','playoff'].includes(source.searchParams.get('game')))url.searchParams.set('game',source.searchParams.get('game'));
  return url.href;
 }
 export function mountInviteShare({anchor,getUrl,title='a game',message,status}){

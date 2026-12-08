@@ -1,0 +1,11 @@
+{
+  "season": 2027,
+  "openingGames": 12,
+  "description": "Synthetic parser examples for the NCAA-announced 2027 Opening Round; no official team identities or matchups.",
+  "source": "https://www.ncaa.org/news/media-center-ncaa-reveals-new-76-team-bracket-for-di-mens-and-womens-basketball-championships/",
+  "noteExamples": [
+    "NCAA Men's Basketball Championship - Opening Round",
+    "NCAA Men's Basketball Championship - Opening Round - 1st Round",
+    "NCAA Men’s Basketball Championship - Opening Round - First Round"
+  ]
+}

@@ -23,7 +23,8 @@ try{for(const width of [390,1280]){
  assert.equal(await page.locator('.march-round-shortcuts button:visible').count(),6,'Every round is directly accessible');
  assert(await page.locator('.march-round-shortcuts button').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().left>=0&&n.getBoundingClientRect().right<=innerWidth)),'Final Four and Championship shortcuts must fit on the phone');
  assert.equal(await page.locator('[data-match="national-6-0"]').count(),1,'The regional path reaches the championship');
- assert((await page.locator('.march-save-dock').boundingBox()).y>=740,'Save controls must not cover the round navigation before reaching the bracket');
+ assert.equal(await page.locator('.submission').evaluate(el=>getComputedStyle(el).position),'static','Save controls never float over the bracket');
+  if(width<=760)await page.locator('[data-layout="bracket"]').click();
  mkdirSync('output/march-review',{recursive:true});await page.locator('.march-round-shortcuts').scrollIntoViewIfNeeded();await page.screenshot({path:'output/march-review/round-navigation-'+width+'.png'});
  const eliminated=page.locator('[data-game="East-2-0"][aria-pressed=true]');
  assert.equal(await eliminated.evaluate(el=>el.classList.contains('result-eliminated')),true,'A later pick for an eliminated team must be red');

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync,mkdirSync} from 'node:fs';
+import {resolve,extname} from 'node:path';
+import {fixture} from './helpers/pool-format-fixture.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const origin='https://squares-layout.test',root=resolve('public'),output=process.env.SQUARES_SCREENSHOT_DIR;
+if(output)mkdirSync(output,{recursive:true});
+const browser=await chromium.launch({channel:'msedge',headless:true});
+try{for(const width of [390,1280]){
+ const fx=fixture(),made=await fx.call('squares','boards',{week:1,eventId:'one',title:'Sunday Squares',price:10,payoutPercentages:[25,25,25,25]},'admin');
+ await fx.call('squares','claim',{boardId:made.id,squareIndices:[12],confirmed:true});
+ const context=await browser.newContext({viewport:{width,height:900},permissions:['geolocation'],geolocation:{latitude:40,longitude:-90}}),errors=[];let partners=[];
+ await context.addInitScript(()=>{localStorage.setItem('links-current-pool',JSON.stringify({id:1,code:'POOL',name:'Test pool'}));localStorage.setItem('links-player-id','Alice');localStorage.setItem('links-legacy-token','alice');localStorage.setItem('links-token','alice');localStorage.setItem('links-remember','1');localStorage.setItem('links-partner-location','yes');localStorage.setItem('links-guide:v1:POOL:Alice:squares:player','1')});
+ await context.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());
+  if(u.origin!==origin){if(u.hostname==='a.espncdn.com')return route.continue();return route.fulfill({json:{events:[]}})}
+  if(u.pathname.endsWith('/api/pool-format')){const {status,...data}=await fx.call('squares',u.searchParams.get('action'),req.method()==='POST'?req.postDataJSON():null,'alice',Number(u.searchParams.get('week')));return route.fulfill({status,json:data})}
+  if(u.pathname.endsWith('/api/partners'))return route.fulfill({json:{partners}});
+  if(u.pathname.endsWith('/api/login-transition'))return route.fulfill({json:{phase:'off'}});
+  if(u.pathname.endsWith('/api/pool-games'))return route.fulfill({json:{games:[{key:'squares',name:'Squares'}]}});
+  if(u.pathname==='/api/session')return route.fulfill({json:{role:'player',poolCode:'POOL',name:'Alice',access:{adFree:true}}});
+  if(u.pathname.endsWith('/api/pool-switcher'))return route.fulfill({json:{currentPool:'1',pools:[{id:'1',code:'POOL',name:'Test pool',playerName:'Alice',role:'player',games:['squares']}]}});
+  if(u.pathname.includes('/api/'))return route.fulfill({json:{}});
+  try{return route.fulfill({body:readFileSync(resolve(root,'.'+decodeURIComponent(u.pathname))),contentType:({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'}[extname(u.pathname)]||'application/octet-stream')})}catch{return route.fulfill({status:404})}
+ });
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/new-build/squares.html?pool=1&week=1');await page.locator('[data-square="99"]').waitFor();await page.locator('#linksPartnerBanner').waitFor({state:'attached'});await page.waitForFunction(()=>document.getElementById('linksPartnerBanner')?.textContent.includes('No nearby LINKS partner'));
+ assert.equal(await page.locator('#linksPartnerBanner').isVisible(),false,'Empty venue placeholder is hidden only on Squares');
+ const positions=await page.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();return {board:box('.squares-board-card').top,winner:box('.squares-winners').top,boardBottom:box('.squares-board-card').bottom,hero:box('.format-hero').height,pot:box('.squares-board-details').top,logoFit:getComputedStyle(document.querySelector('header.top img')).objectFit,width:document.documentElement.scrollWidth}});
+ assert(positions.board<760,'Board starts in the initial phone viewport');assert(positions.hero<=150,'Hero stays compact');assert(positions.winner>=positions.boardBottom,'Winner cards follow the playable board');assert(positions.pot>=positions.boardBottom,'Pot follows the playable board');assert.equal(positions.logoFit,'contain');assert(positions.width<=width);
+ if(output)await page.screenshot({path:resolve(output,'squares-open-'+width+'.png'),fullPage:true});assert.equal(await page.locator('.squares-matchup-team img').count(),2);assert.equal(await page.locator('.squares-live-score strong').innerText(),'VS','Missing scores are not fabricated');
+ await page.locator('[data-square="78"]').evaluate(b=>b.scrollIntoView({block:'center',inline:'center'}));const prior=await page.locator('[data-square="78"]').evaluate(b=>{window.squareRef=b;return {x:b.closest('.format-scroll').scrollLeft,y:scrollY,bar:document.querySelector('.square-save-bar').getBoundingClientRect().height,save:document.querySelector('#saveSquares').getBoundingClientRect().height,grid:document.querySelector('.squares-board-card').getBoundingClientRect().top}});await page.locator('[data-square="78"]').click();const after=await page.locator('[data-square="78"]').evaluate(b=>({same:b===window.squareRef,x:b.closest('.format-scroll').scrollLeft,y:scrollY,bar:document.querySelector('.square-save-bar').getBoundingClientRect().height,save:document.querySelector('#saveSquares').getBoundingClientRect().height,grid:document.querySelector('.squares-board-card').getBoundingClientRect().top}));assert(after.same);assert.equal(after.x,prior.x);assert(Math.abs(after.y-prior.y)<=1,JSON.stringify({prior,after}));
+ partners=[{id:'venue',name:'Game Day Venue',logo:origin+'/links-small-logo.png',offer:'Your real venue offer remains here.',website:'https://example.com',latitude:40,longitude:-90,radius:100}];await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));await page.getByRole('heading',{name:'Game Day Venue'}).waitFor();assert.equal(await page.locator('#linksPartnerBanner').isVisible(),true);assert(await page.locator('#linksPartnerBanner').evaluate(b=>!!(document.getElementById('formatContent').compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING)));
+ fx.db.raw.prepare("UPDATE squares_boards SET kickoff='2020-01-01' WHERE id=?").run(made.id);fx.runtime.summary={header:{competitions:[{status:{period:3,type:{completed:false,shortDetail:'Q3 · 8:22'}},competitors:[{homeAway:'away',score:'17',linescores:[{value:7},{value:7},{value:3}]},{homeAway:'home',score:'10',linescores:[{value:3},{value:7},{value:0}]}]}]}};
+ await page.locator('#formatRefresh').click();await page.waitForFunction(()=>document.querySelector('.squares-live-score strong')?.textContent==='17 – 10');assert.equal(await page.locator('[data-square]:enabled').count(),0);assert.equal(await page.locator('[data-square].pending').count(),0,'Unsaved selections do not appear as claimed after the number draw');assert.equal(await page.locator('.squares-winners').count(),1);
+ await page.evaluate(()=>scrollTo(0,0));if(output)await page.screenshot({path:resolve(output,'squares-'+width+'.png'),fullPage:true});assert.deepEqual(errors,[]);await context.close();fx.db.raw.close();console.log('PASS Squares '+width+'px: compact hero, board first, live scores, preserved selection scroll, real offers below and empty offers hidden');
+}}finally{await browser.close()}

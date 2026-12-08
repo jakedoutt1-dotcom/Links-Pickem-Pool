@@ -66,7 +66,6 @@
 .march-round-pager{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.march-round-pager button{font-size:12px}
 .match .tie-field h3{font-size:16px;color:#ffda80;margin:0 0 10px}.match .tie-field label{font-size:13px}.match .tie-field input{font-size:16px}.match .tie-field small{font-size:11px;margin:10px 0}.tie-field details{font-size:12px}.tie-field summary{cursor:pointer;min-height:32px;align-content:center}.tie-field details p{font-size:12px}
 .submission{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px;margin:14px 0}.submission h3{font-size:14px}.submission p{margin:4px 0;font-size:12px}.submission small{font-size:11px;color:#bdd0dd}.submission .submit-actions{gap:8px}.submit-actions button{font-size:13px;padding:10px 12px;white-space:nowrap}
-.submission.march-save-dock{position:sticky;bottom:8px;z-index:5;background:#10232ff5;border-color:#ad945b;box-shadow:0 -4px 18px #0005;backdrop-filter:blur(12px)}
 #marchSaveNote{flex-basis:100%;color:#ffb7be;font-size:13px;margin:0}#marchSaveNote:empty{display:none}
 .march-support-tools{display:flex;align-items:start;flex-wrap:wrap;gap:12px;margin:14px 0;font-size:12px}.march-support-tools>button{font-size:12px;min-height:44px;padding:8px 12px}.march-support-tools>details{flex:1;min-width:min(220px,100%)}.march-support-tools summary{cursor:pointer;min-height:44px;align-content:center}.march-support-tools p{font-size:12px;color:#bdcddb}.toolbar-actions{margin:8px 0}
 .review-banner{flex-wrap:wrap;font-size:13px}.review-banner>div span{display:block;font-size:12px}.review-banner label{display:grid;gap:5px;font-size:12px}.review-banner select{max-width:100%}.review-banner button{min-height:44px}
@@ -77,7 +76,7 @@
  .march-reveal{font-size:11px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:8px 0}.march-reveal details{grid-column:1/-1;margin:0}.march-reveal b{font-size:12px}.march-reveal summary{min-height:28px}
  .main-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.main-nav button{grid-column:span 2;white-space:normal;font-size:11px;padding:8px 4px}.main-nav button:nth-child(n+4){grid-column:span 3}.main-nav button:last-child:nth-child(4){grid-column:1/-1}
  .march-progress{padding:9px;gap:8px}.march-progress strong{font-size:12px}.march-progress button{max-width:112px}.region-nav button{font-size:11px}.region-nav button small{font-size:10px}
- .march-round-shortcuts{gap:4px}.march-round-shortcuts button{font-size:11px;overflow-wrap:anywhere}.submission{align-items:stretch;gap:8px;padding:10px}.submission .submit-actions{display:flex;width:100%}.submission .submit-actions button{flex:1;padding:10px 8px;font-size:12px}.submission.march-save-dock{bottom:max(4px,env(safe-area-inset-bottom))}
+ .march-round-shortcuts{gap:4px}.march-round-shortcuts button{font-size:11px;overflow-wrap:anywhere}.submission{align-items:stretch;gap:8px;padding:10px}.submission .submit-actions{display:flex;width:100%}.submission .submit-actions button{flex:1;padding:10px 8px;font-size:12px}
  .march-leaderboard-wrap{padding:6px}.march-leaderboard th,.march-leaderboard td{padding:10px 4px}.march-leaderboard thead th{font-size:10px}.march-player-name{font-size:13px}.march-leaderboard [data-entry]{font-size:11px;padding:8px}
 }
 @media print{.march-progress,.march-round-shortcuts,.march-round-pager,.march-layout-nav,.march-support-tools{display:none!important}}
@@ -88,9 +87,13 @@
 .march-board-viewport[data-layout="bracket"] .bracket-board:not(.national) .match:is([data-round="5"],[data-round="6"]){grid-row:1/span 16}
 .march-advancement.pick-out{color:#ffabb6}
 .round-column .team.result-eliminated .march-source{color:#ffd2d8}
-.submission.march-save-dock:not(.in-play){position:static}
 @media(max-width:760px){
  .march-round-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
- .march-save-dock>div>p,.march-save-dock>div>small{display:none}
- .march-save-dock h3{font-size:12px}
 }
+
+/* Keep entry actions in document flow on every screen. */
+.submission{position:static;scroll-margin-top:120px}
+@media(max-width:760px){.march-layout-help{margin:2px 0 4px}.march-progress{margin:6px 0}.region-nav{margin:6px 0}.march-layout-nav{margin:6px 0 2px}.march-round-shortcuts{padding:6px 0}.submission p{font-size:11px}}
+
+#hostedMarchBrand[hidden],#hostedMarchEvent[hidden],#marchPoolWorkspace[hidden],#marchEventPrizes[hidden]{display:none}
+.march-event-branding .challenge-branding{margin:8px 0}.march-event-branding .challenge-business{padding:8px 12px;gap:8px}.march-event-branding .challenge-business>a{gap:8px}.march-event-branding .challenge-business img,.march-event-branding .challenge-logo-slot{width:64px;height:44px}.march-event-branding .challenge-business strong{font-size:15px}.march-event-branding .challenge-business small{font-size:9px;margin-bottom:3px}

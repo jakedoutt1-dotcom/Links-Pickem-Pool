@@ -1848,6 +1848,8 @@ async function squareLiveScore(eventId,sport="nfl"){
     halfAway:ended(2)&&ap.length>=2?sum(ap,2):null,halfHome:ended(2)&&hp.length>=2?sum(hp,2):null,
     q3Away:ended(3)&&ap.length>=3?sum(ap,3):null,q3Home:ended(3)&&hp.length>=3?sum(hp,3):null,
     finalAway,finalHome,
+    currentAway:away?.score!=null&&away.score!==''&&Number.isFinite(Number(away.score))?Number(away.score):null,
+    currentHome:home?.score!=null&&home.score!==''&&Number.isFinite(Number(home.score))?Number(home.score):null,
     completed:!!comp?.status?.type?.completed,
     period:Number(comp?.status?.period||0),status:comp?.status?.type?.shortDetail||comp?.status?.type?.detail||""
   };
@@ -2783,7 +2785,7 @@ export async function onRequest(context){
       if(pw){if(pw.length<4)return json({error:"Use at least 4 characters for the new password."},400);const salt=newSalt(),hash=await hashPassword(pw,salt);await DB.prepare("UPDATE pool_players SET name=?,salt=?,password_hash=? WHERE pool_id=? AND name=?").bind(newName,salt,hash,pid,oldName).run();}
       else await DB.prepare("UPDATE pool_players SET name=? WHERE pool_id=? AND name=?").bind(newName,pid,oldName).run();
       if(newName!==oldName){
-        for(const t of ["pool_picks","pool_ties","pool_payments","pool_33_entries","pool_33_assignments","march_picks","march_ties","pool_player_contacts"])try{await DB.prepare(`UPDATE ${t} SET player_name=? WHERE pool_id=? AND player_name=?`).bind(newName,pid,oldName).run()}catch(e){}
+        for(const t of ["pool_picks","pool_ties","pool_payments","pool_33_entries","pool_33_assignments","march_picks","march_ties","links_march_entries","pool_player_contacts"])try{await DB.prepare(`UPDATE ${t} SET player_name=? WHERE pool_id=? AND player_name=?`).bind(newName,pid,oldName).run()}catch(e){}
         const commissionerPlayer=await getCommissionerPlayerName(DB,pid);
         if(commissionerPlayer&&commissionerPlayer.toLowerCase()===oldName.toLowerCase())await DB.prepare("INSERT INTO pool_settings(pool_id,key,value) VALUES(?,'commissioner_player_name',?) ON CONFLICT(pool_id,key) DO UPDATE SET value=excluded.value").bind(pid,newName).run();
         await DB.prepare("DELETE FROM pool_sessions WHERE pool_id=? AND player_name=?").bind(pid,oldName).run();
@@ -2797,7 +2799,7 @@ export async function onRequest(context){
       if(commissionerPlayer&&commissionerPlayer.toLowerCase()===name.toLowerCase())return json({error:"Transfer commissioner duties to another player before deleting the commissioner."},409);
       try{await DB.prepare("DELETE FROM pool_player_setup_invites WHERE pool_id=? AND player_name=?").bind(pid,name).run()}catch(e){}
       try{await DB.prepare("DELETE FROM pool_player_contacts WHERE pool_id=? AND player_name=?").bind(pid,name).run()}catch(e){}
-      for(const t of ["pool_picks","pool_ties","pool_payments","pool_33_entries","pool_33_assignments","march_picks","march_ties","pool_sessions","pool_players"])try{await DB.prepare(`DELETE FROM ${t} WHERE pool_id=? AND ${t==="pool_players"?"name":"player_name"}=?`).bind(pid,name).run()}catch(e){}
+      for(const t of ["pool_picks","pool_ties","pool_payments","pool_33_entries","pool_33_assignments","march_picks","march_ties","links_march_entries","pool_sessions","pool_players"])try{await DB.prepare(`DELETE FROM ${t} WHERE pool_id=? AND ${t==="pool_players"?"name":"player_name"}=?`).bind(pid,name).run()}catch(e){}
       return json({ok:true});
     }
     if(path==="admin/player-contact"&&method==="POST"){

@@ -32,13 +32,15 @@ try{for(const width of [320,390,1280]){
  assert.equal(await page.locator('.region-nav [data-region]:visible').count(),5);
  assert(await page.locator('.region-nav button').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().left>=0&&n.getBoundingClientRect().right<=innerWidth)),'Every region, including Final Four, fits on the phone');
  assert((await page.locator('.march-hero').boundingBox()).height<(width<760?140:190));
- await page.locator('[data-match="East-1-0"]').scrollIntoViewIfNeeded();const dock=await page.locator('.submission').boundingBox();assert(dock.y>=0&&dock.y+dock.height<=901,'Save controls stay in reach while picking');
+ assert.equal(await page.locator('.march-board-viewport').getAttribute('data-layout'),width<=760?'rounds':'bracket');
+ await page.locator('[data-match="East-1-0"]').scrollIntoViewIfNeeded();assert.equal(await page.locator('.submission').evaluate(el=>getComputedStyle(el).position),'static','Save controls stay in document flow');
+ assert.equal(new URL(await page.locator('#linksSiteNavigation a').last().getAttribute('href'),origin).searchParams.get('pool'),'1','The shared Locker Room return preserves pool context');
  assert.equal(await page.locator('[data-game="East-1-0"] .name').first().evaluate(el=>getComputedStyle(el).textOverflow),'clip');
  await page.locator('[data-jump-round="2"]').click();assert.equal(await page.locator('.round-column:visible').count(),1);await page.locator('[data-source-game="East-1-0"]').click();assert.equal(await page.locator('[data-jump-round="1"]').getAttribute('aria-pressed'),'true');
  for(const g of tournament.games.filter(g=>g.region==='East'&&g.round===1))await page.locator('[data-game="'+g.id+'"]').first().click();
  mkdirSync('output/march-easier',{recursive:true});await page.screenshot({path:'output/march-easier/bracket-'+width+'.png'});await page.locator('#nextPick').click();assert.equal(await page.locator('[data-jump-round="2"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('.region-nav [aria-pressed=true]').getAttribute('data-region'),'East','Finish the current region before jumping to another one');
  await page.locator('#finishTies').click();assert.equal(await page.locator('[data-jump-round="6"]').getAttribute('aria-pressed'),'true');
- await page.locator('#tie').fill('145');await page.locator('#winningTie').fill('180');assert.match(await page.locator('#marchTieProgress').innerText(),/1 of 2/);
+ await page.locator('#tie').fill('145');await page.locator('#winningTie').fill('180');assert.match(await page.locator('#marchTieProgress').innerText(),/1 of 2/);assert.match(await page.locator('#marchSubmissionProgress').innerText(),/1 of 2/);
  await page.getByRole('button',{name:'Save draft',exact:true}).click();assert.equal(await page.locator('#winningTie').evaluate(el=>document.activeElement===el),true);assert.match(await page.locator('#marchSaveNote').innerText(),/no greater/);assert.equal(writes.length,0);
  await page.locator('#winningTie').fill('75');failSave=true;await page.getByRole('button',{name:'Save draft',exact:true}).click();await page.getByRole('heading',{name:'Unsaved changes',exact:true}).waitFor();assert.match(await page.locator('#marchSaveNote').innerText(),/Save failed/);assert.equal(writes.length,0);
  failSave=false;await page.getByRole('button',{name:'Save draft',exact:true}).click();await page.getByRole('heading',{name:'Draft saved',exact:true}).waitFor();assert.equal(writes.length,1);assert.equal(Object.keys(writes[0].picks).length,8);
@@ -61,5 +63,5 @@ try{for(const width of [320,390,1280]){
  await page.locator('#viewPlayer').selectOption('0');assert.equal(await page.locator('#tie').inputValue(),'145');assert.equal(await page.locator('#winningTie').inputValue(),'76');
  await page.getByRole('button',{name:'Back to leaderboard',exact:true}).click();assert.equal(await page.locator('[data-entry]').count(),2);assert.equal(writes.length,beforeLock,'Viewing other brackets never writes picks');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
- await page.close();console.log('PASS March '+width+'px visible regions, shortcuts, progress, missing-game/tiebreaker navigation, sticky saves, failure recovery, edits, privacy, deadline lock and read-only viewing');
+ await page.close();console.log('PASS March '+width+'px visible regions, shortcuts, progress, missing-game/tiebreaker navigation, stationary saves, failure recovery, edits, privacy, deadline lock and read-only viewing');
 }}finally{await browser.close()}

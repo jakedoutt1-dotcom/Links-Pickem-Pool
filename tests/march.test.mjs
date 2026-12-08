@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {demoTournament,makeGames,entrants,selectTeam,cleanPicks,scoreBracket,rankEntries,validTie,PAIRINGS} from '../public/new-build/march-core.mjs';
-import {parseEvent,mapResults,createTournament} from '../functions/lib/march.js';
+import {parseEvent,mapResults,refreshResults,createTournament,ensureSchema} from '../functions/lib/march.js';
 import {onRequest} from '../functions/new-build/api/march.js';
+import {onRequest as deletePlayer} from '../functions/new-build/api/delete-player.js';
 const officialFixture=JSON.parse(readFileSync(new URL('./fixtures/march-ncaa-2026-paths.json',import.meta.url),'utf8'));
 const demo=demoTournament();
 function filled(games,choose=ids=>ids[0]) {const picks={};for(const g of games)picks[g.id]=choose(entrants(g,picks));return picks;}
@@ -58,9 +59,11 @@ test('real results attach to bracket paths rather than feed array order',()=>{
   assert.equal(Object.keys(mapResults(demo,[event])).length,1);
 });
 class D1 {
-  constructor(){this.raw=new DatabaseSync(':memory:');}
+  constructor(){this.raw=new DatabaseSync(':memory:');this.batchQueue=Promise.resolve();}
   prepare(sql){const raw=this.raw;return {all:async()=>({results:raw.prepare(sql).all()}),bind(...args){return {first:async()=>raw.prepare(sql).get(...args)||null,all:async()=>({results:raw.prepare(sql).all(...args)}),run:async()=>({meta:raw.prepare(sql).run(...args)})};},run:async()=>({meta:raw.prepare(sql).run()})};}
-  async batch(stmts){this.raw.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.raw.exec('COMMIT');return out;}catch(e){this.raw.exec('ROLLBACK');throw e;}}
+  // D1 serializes atomic batches; do the same instead of nesting transactions
+  // when two API calls initialize the schema concurrently in this test adapter.
+  batch(stmts){const execute=async()=>{this.raw.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.raw.exec('COMMIT');return out;}catch(e){this.raw.exec('ROLLBACK');throw e;}};const next=this.batchQueue.then(execute,execute);this.batchQueue=next.catch(()=>{});return next;}
 }
 test('authenticated API: complete entry lifecycle, privacy, revisions, field freeze and global deadline',async()=>{
   const db=new D1(),season=new Date().getFullYear()+1;
@@ -84,9 +87,18 @@ test('authenticated API: complete entry lifecycle, privacy, revisions, field fre
     const stale=await call('player',{action:'save',picks,tie:146,winningTie:75,submitted:true,version:1,revision:1});assert.equal(stale.status,409);
     const before=await call('player');assert.equal(before.data.entry.player,'Jake');assert.equal(before.data.submittedCount,1);assert.deepEqual(before.data.rows,[]);
     assert.equal(before.data.entry.version,2);assert.equal(Object.keys(before.data.entry.picks).length,63);
-    db.raw.exec("UPDATE links_march_tournaments SET lock_at='2020-01-01T00:00:00.000Z'");
+    const competing=await Promise.all([147,148].map(tie=>call('player',{action:'save',picks,tie,winningTie:75,submitted:true,version:2,revision:1})));
+    assert.deepEqual(competing.map(r=>r.status).sort(),[200,409],'Only one save may consume the same version');
+    const afterRace=await call('player');assert.equal(afterRace.data.entry.version,3);assert.ok([147,148].includes(afterRace.data.entry.tie));
+    // Cross the deadline after the request's initial check, before its SQL write.
+    const originalPrepare=db.prepare.bind(db);db.prepare=sql=>{
+      const statement=originalPrepare(sql);if(!sql.startsWith('INSERT INTO links_march_entries'))return statement;
+      const bind=statement.bind;statement.bind=(...args)=>{const bound=bind(...args),run=bound.run;bound.run=async()=>{db.raw.exec("UPDATE links_march_tournaments SET lock_at='2020-01-01T00:00:00.000Z'");return run()};return bound};return statement;
+    };
+    const crossed=await call('player',{action:'save',picks,tie:180,winningTie:90,submitted:true,version:3,revision:1});assert.equal(crossed.status,409);db.prepare=originalPrepare;
+    assert.equal(db.raw.prepare('SELECT version FROM links_march_entries').get().version,3,'Atomic deadline check must prevent the late write');
     const late=await call('player',{action:'save',picks,tie:180,submitted:true,version:2,revision:1,start:'2099-01-01'});assert.equal(late.status,403);
-    const after=await call('player');assert.equal(after.data.closed,true);assert.equal(after.data.rows.length,1);assert.equal(after.data.entry.tie,145);
+    const after=await call('player');assert.equal(after.data.closed,true);assert.equal(after.data.rows.length,1);assert.equal(after.data.entry.tie,afterRace.data.entry.tie);
     assert.equal((await call('admin',{action:'publish',pairing:PAIRINGS[0],revision:1})).status,409);
   }finally{globalThis.fetch=originalFetch;db.raw.close();}
 });
@@ -135,3 +147,59 @@ test('a feed outage keeps the latest confirmed scores and standings',async()=>{
  const rows=rankEntries([{...entries[0],player:'Fewer',picks:fewer},{...entries[0],player:'More',picks:more}],demo.games,results);
  assert.equal(rows[0].points,rows[1].points);assert.equal(rows[0].player,'More');assert.equal(rows[0].correct,rows[1].correct+1);assert.equal(rows[1].rank,2);
  });
+
+
+test('partial and unfinished result refreshes preserve finals while completed corrections apply',()=>{
+ const results=Object.fromEntries(demo.games.map(g=>[g.id,{eventId:g.eventId||'result-'+g.id,completed:true,winner:full[g.id],teams:entrants(g,full).map((id,i)=>({id,score:i?70:80}))}]));
+ const tournament={...demo,results},first=demo.games.find(g=>g.round===1),second=demo.games.find(g=>g.id==='East-2-0');
+ const missing=refreshResults(tournament,[]);assert.equal(missing.preserved.length,63);assert.equal(scoreBracket(demo.games,full,missing.results).points,1920);
+ const unfinished={...results[second.id],round:2,completed:false,winner:''};
+ assert.deepEqual(refreshResults(tournament,[unfinished]).results[second.id],results[second.id]);
+ const noScores={...results[first.id],round:1,teams:results[first.id].teams.map(t=>({...t,score:null}))};
+ assert.deepEqual(refreshResults(tournament,[noScores]).results[first.id],results[first.id]);
+ const correction={...results[first.id],round:1,winner:first.teams[1].id,teams:first.teams.map((t,i)=>({...t,score:i?85:75}))};
+ const refreshed=refreshResults(tournament,[correction]);assert.equal(refreshed.results[first.id].winner,first.teams[1].id);assert.equal(refreshed.results[first.id].teams[1].score,85);assert.equal(refreshed.preserved.includes(first.id),false);
+ assert.equal(scoreBracket(demo.games,full,refreshed.results).points,1910,'An official correction can remove previously earned points');
+});
+
+test('2027 twelve-game Opening Round stays outside the 63-game main bracket',()=>{
+ const fixture=JSON.parse(readFileSync(new URL('./fixtures/march-2027-opening-round.json',import.meta.url),'utf8'));
+ assert.equal(fixture.openingGames,12);
+ const events=Array.from({length:fixture.openingGames},(_,i)=>({id:'synthetic-opening-'+i,competitions:[{notes:[{headline:fixture.noteExamples[i%fixture.noteExamples.length]}]}]}));
+ assert.ok(events.every(e=>parseEvent(e)===null));assert.equal(demo.games.length,63);
+});
+
+test('roster renames preserve entries and deletion prevents inherited brackets',async()=>{
+ const db=new D1();db.raw.exec("CREATE TABLE pools(id INTEGER PRIMARY KEY,code TEXT,name TEXT);CREATE TABLE pool_sessions(token TEXT,pool_id INTEGER,player_name TEXT,role TEXT,expires_at TEXT);CREATE TABLE pool_players(pool_id INTEGER,name TEXT);CREATE TABLE pool_settings(pool_id INTEGER,key TEXT,value TEXT);INSERT INTO pools VALUES(1,'OWN','Ownership'),(2,'OTHER','Other');INSERT INTO pool_players VALUES(1,'Jake'),(1,'Admin'),(2,'Jake');INSERT INTO pool_sessions VALUES('admin',1,'Admin','admin','2099-01-01');");
+ try{
+  await ensureSchema(db);await ensureSchema(db);
+  const insert=db.raw.prepare('INSERT INTO links_march_entries(pool_id,season,player_name,picks_json,tie,winning_tie,submitted,version,updated_at) VALUES(?,?,?,?,?,?,1,2,?)');
+  for(const [pool,season,name] of [[1,2025,'Jake'],[1,2026,'Jake'],[2,2025,'Jake'],[1,2025,'Admin']])insert.run(pool,season,name,JSON.stringify(full),145,75,new Date().toISOString());
+  db.raw.exec("UPDATE pool_players SET name='Renamed' WHERE pool_id=1 AND name='Jake'");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) total FROM links_march_entries WHERE pool_id=1 AND player_name='Renamed'").get().total,2);
+  assert.equal(db.raw.prepare("SELECT version FROM links_march_entries WHERE pool_id=1 AND player_name='Renamed' AND season=2025").get().version,2);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) total FROM links_march_entries WHERE pool_id=2 AND player_name='Jake'").get().total,1);
+  const response=await deletePlayer({env:{DB:db},request:new Request('https://links.test/new-build/api/delete-player',{method:'POST',headers:{Authorization:'Bearer admin','Content-Type':'application/json'},body:JSON.stringify({pool:'OWN',player:'Renamed',confirmName:'Renamed',acknowledge:true})})});assert.equal(response.status,200);
+  db.raw.exec("INSERT INTO pool_players VALUES(1,'Renamed')");assert.equal(db.raw.prepare("SELECT COUNT(*) total FROM links_march_entries WHERE pool_id=1 AND player_name='Renamed'").get().total,0,'A new player cannot inherit the deleted name’s entry');
+  assert.equal(db.raw.prepare("SELECT COUNT(*) total FROM links_march_entries WHERE pool_id=1 AND player_name='Admin'").get().total,1,'Other players are preserved');
+  assert.equal(db.raw.prepare('SELECT COUNT(*) total FROM links_march_entries WHERE pool_id=2').get().total,1,'Other pools are preserved');
+ }finally{db.raw.close()}
+});
+
+
+test('API persists partial-feed protection and accepts a subsequent official correction',async()=>{
+ const db=new D1(),season=2026;db.raw.exec("CREATE TABLE pools(id INTEGER PRIMARY KEY,code TEXT,name TEXT);CREATE TABLE pool_sessions(token TEXT,pool_id INTEGER,player_name TEXT,role TEXT,expires_at TEXT);CREATE TABLE pool_players(pool_id INTEGER,name TEXT);CREATE TABLE pool_active_games(pool_id INTEGER,game_type TEXT,active INTEGER,is_primary INTEGER);INSERT INTO pools VALUES(1,'PARTIAL','Partial feed');INSERT INTO pool_players VALUES(1,'Jake');INSERT INTO pool_sessions VALUES('reader',1,'Jake','player','2099-01-01');INSERT INTO pool_active_games VALUES(1,'march',1,1);");await ensureSchema(db);
+ const field=demo.field.map((g,i)=>({...g,eventId:String(500+i),date:'2026-03-19T16:00:00Z',teams:g.teams.map((t,j)=>({...t,id:String(i*2+j+1)}))}));
+ const tournament=createTournament({ready:true,field,events:[],checkedAt:'2026-03-18T00:00:00Z'},season,PAIRINGS[0]),picks=filled(tournament.games);
+ tournament.results=Object.fromEntries(tournament.games.map(g=>[g.id,{eventId:g.eventId||'synthetic-final-'+g.id,completed:true,winner:picks[g.id],teams:entrants(g,picks).map((id,i)=>({id,score:i?70:80})),detail:'Final'}]));
+ db.raw.prepare('INSERT INTO links_march_tournaments VALUES(?,?,?,?,1)').run(1,season,JSON.stringify(tournament),tournament.lockAt);db.raw.prepare('INSERT INTO links_march_entries(pool_id,season,player_name,picks_json,tie,winning_tie,submitted,version,updated_at) VALUES(?,?,?,?,?,?,1,1,?)').run(1,season,'Jake',JSON.stringify(picks),150,80,new Date().toISOString());
+ const rawEvents=field.map(g=>{const e=event(g),winner=picks[tournament.games.find(game=>game.eventId===g.eventId).id];e.status.type.completed=true;for(const c of e.competitions[0].competitors){c.score=c.team.id===winner?'80':'70';c.winner=c.team.id===winner}return e});
+ const originalFetch=globalThis.fetch,originalNow=Date.now;globalThis.fetch=async()=>Response.json({events:rawEvents,leagues:[{calendar:[]}]});
+ const call=async()=>{const r=await onRequest({env:{DB:db},request:new Request('https://links.test/new-build/api/march?pool=PARTIAL&season='+season,{headers:{Authorization:'Bearer reader'}})});assert.equal(r.status,200);return r.json()};
+ try{
+  const partial=await call();assert.equal(Object.keys(partial.tournament.results).length,63);assert.equal(partial.rows[0].points,1920);assert.match(partial.warning,/incomplete/);
+  const opening=rawEvents[0];for(const c of opening.competitions[0].competitors){c.winner=!c.winner;c.score=c.winner?'85':'75'}Date.now=()=>originalNow()+180000;
+  const corrected=await call();assert.equal(corrected.rows[0].points,1910);assert.equal(Object.keys(corrected.tournament.results).length,63);
+  const stored=db.raw.prepare('SELECT definition,revision FROM links_march_tournaments').get();assert.deepEqual(JSON.parse(stored.definition).results,corrected.tournament.results);assert.equal(stored.revision,1);
+ }finally{globalThis.fetch=originalFetch;Date.now=originalNow;db.raw.close()}
+});
