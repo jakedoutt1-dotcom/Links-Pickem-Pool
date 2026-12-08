@@ -1,7 +1,7 @@
 export function mountBracketLines(root,games,picks,layout){
  const board=root.querySelector('.bracket-board'),svg=board?.querySelector('.march-connections');if(!svg)return ()=>{};
  function draw(){
-  svg.replaceChildren();if(layout!=='bracket')return;
+  svg.replaceChildren();if(!['bracket','full'].includes(layout))return;
   const bounds=board.getBoundingClientRect();svg.setAttribute('viewBox','0 0 '+bounds.width+' '+bounds.height);
   for(const game of games)for(const source of game.sources||[]){
    const a=board.querySelector('[data-match="'+source+'"]')?.getBoundingClientRect(),b=board.querySelector('[data-match="'+game.id+'"]')?.getBoundingClientRect();if(!a||!b)continue;

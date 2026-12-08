@@ -19,7 +19,7 @@ try{for(const width of [390,1280]){
   if(u.pathname.includes('/api/'))return route.fulfill({json:{}});
   const file=resolve(root,'.'+decodeURIComponent(u.pathname));return existsSync(file)?route.fulfill({body:readFileSync(file),contentType:({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'}[extname(file)]||'application/octet-stream')}):route.fulfill({status:404,body:''});
  });
- await page.goto(origin+'/new-build/march-madness.html?pool=1');await page.getByRole('heading',{name:'Saved & entered ✓',exact:true}).waitFor();
+ await page.goto(origin+'/new-build/march-madness.html?pool=1');await page.getByRole('heading',{name:'Saved & entered ✓',exact:true}).waitFor();await page.locator('[data-region="East"]').click();
  assert.equal(await page.locator('.march-round-shortcuts button:visible').count(),6,'Every round is directly accessible');
  assert(await page.locator('.march-round-shortcuts button').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().left>=0&&n.getBoundingClientRect().right<=innerWidth)),'Final Four and Championship shortcuts must fit on the phone');
  assert.equal(await page.locator('[data-match="national-6-0"]').count(),1,'The regional path reaches the championship');

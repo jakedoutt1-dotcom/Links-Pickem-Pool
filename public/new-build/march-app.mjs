@@ -2,15 +2,16 @@ import {hostedMarchMode,hostedMarchAdmin,hostedMarchHeaders} from './hosted-marc
 import {mountHostedMarchPage} from './march-hosted-page.mjs?v=bracket-first2';
 import {renderReveal} from './march-reveal.mjs?v=easy-bracket1';
 import {bracketProgress} from './march-progress.mjs?v=easy-bracket1';
-import {mountBracketLines} from './march-bracket-view.mjs?v=cfp-style1';
+import {mountBracketLines} from './march-bracket-view.mjs?v=full-bracket1';
+import {fullBracketMarkup} from './march-full-bracket.mjs?v=1';
 import {REGIONS,POINTS,ROUNDS,teamMap,entrants,cleanPicks,selectTeam,scoreBracket,rankEntries,validTie,demoTournament} from './march-core.mjs?v=three-ties1';
 const $=id=>document.getElementById(id), escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const q=new URLSearchParams(location.search);let pool=q.get('pool')||'';const demo=!pool&&!hostedMarchMode;
 const currentYear=new Date().getFullYear(), nextSeason=currentYear+(new Date().getMonth()>=6?1:0);
 let season=Number(q.get('season'))||nextSeason, view=['bracket','scores','standings','rules'].includes(q.get('view'))?q.get('view'):'bracket';
-let data=null,picks={},tie=null,winningTie=null,version=0,submitted=false,savedAt=null,dirty=false,busy=false,region='East',round=1,viewing=null,scoreRound=1,clockOffset=0;
-let bracketLayout='bracket',cleanupBracket=()=>{},saveError='',regionalRegion='East';
-let bracketOwner=null;
+let data=null,picks={},tie=null,winningTie=null,version=0,submitted=false,savedAt=null,dirty=false,busy=false,region='All regions',round=1,viewing=null,scoreRound=1,clockOffset=0;
+let bracketLayout='bracket',cleanupBracket=()=>{},saveError='',regionalRegion='All regions';
+let bracketOwner=null,fitFullBracket=false;
 const practiceKey='links-march-bracket-practice-v2';
 const logo=team=>team?.logo&&/^https:\/\/a\.espncdn\.com\//.test(team.logo)?'<img src="'+escape(team.logo)+'" alt="" loading="lazy">':'';
 const numberPicks=()=>Object.keys(picks).length;
@@ -127,6 +128,7 @@ function matchMarkup(game,displayPicks,stats,teams) {
 }
 function jumpRound(nextRound,focusInput=null){
   if(busy)return;
+  if(region==='All regions'&&bracketLayout==='bracket'&&!focusInput){round=nextRound;renderBracket();const target=$('content').querySelector('.full-tournament .round-column[data-round="'+round+'"] [data-match]');target?.scrollIntoView({block:'center',inline:'center'});return;}
   if(nextRound>=5)region='Final Four';else if(region==='Final Four')region=regionalRegion;
   round=nextRound;bracketLayout='rounds';renderBracket();
   if(focusInput){$(focusInput)?.scrollIntoView({block:'center'});$(focusInput)?.focus({preventScroll:true});}
@@ -140,32 +142,37 @@ function jumpGame(game){
 function renderBracket({resetScroll=false}={}) {
   cleanupBracket();const horizontal=resetScroll?0:$('content').querySelector('.march-board-viewport')?.scrollLeft||0;
   const waiting=!data.tournament,t=data.tournament||demoTournament(),displayPicks=viewing?.picks||picks,teams=teamMap(t.games),stats=scoreBracket(t.games,displayPicks,t.results);
-  const rounds=[1,2,3,4,5,6];
+  const rounds=[1,2,3,4,5,6],full=region==='All regions'&&bracketLayout==='bracket',layout=full?'full':bracketLayout;
   if(!rounds.includes(round))round=rounds[0];
   if(region==='Final Four'&&round<5)round=5;
   const count=Object.keys(displayPicks).length,p=waiting?null:progressState();
   const status=busy?'Saving your bracket…':dirty?(closed()?'Unsaved changes were not entered':'Unsaved changes'):submitted?(winningTie===null&&!closed()?'Bracket saved - add winning-team score and resubmit':'Saved & entered ✓'):savedAt?'Draft saved':'Start your bracket';
   const columns=region==='Final Four'&&bracketLayout==='bracket'?[{r:5,side:'left',index:0},{r:6,side:'center'},{r:5,side:'right',index:1}]:rounds.map(r=>({r,side:'list'}));
-  const pathGames=t.games.filter(g=>g.region===region||g.round===6||g.round===5&&g.sources.includes(region+'-4-0'));
+  const pathGames=t.games.filter(g=>region==='All regions'||g.region===region||g.round===6||g.round===5&&g.sources.includes(region+'-4-0'));
   const nextRegion=REGIONS.find(r=>r!==region&&t.games.some(g=>g.region===r&&!displayPicks[g.id]));
-  const regionComplete=region!=='Final Four'&&t.games.filter(g=>g.region===region).every(g=>displayPicks[g.id]);
+  const regionComplete=REGIONS.includes(region)&&t.games.filter(g=>g.region===region).every(g=>displayPicks[g.id]);
   $('content').innerHTML=(viewing?'<div class="review-banner"><div><strong>Viewing '+escape(viewing.player)+'’s bracket</strong><span class="muted">Read only</span></div><label>Player<select id="viewPlayer">'+(data.rows||[]).map((row,i)=>'<option value="'+i+'" '+(row.player===viewing.player?'selected':'')+'>'+escape(row.player)+'</option>').join('')+'</select></label><button id="backStandings">Back to leaderboard</button><button id="myBracket">Back to my bracket</button></div>':'')+
     '<div class="bracket-toolbar"><div><h2>'+escape(waiting?(data.preview&&data.eventStatus==='open'?'Challenge bracket · Join to play':'Official bracket · Field coming soon'):viewing?.player||'Your road to the title')+'</h2><p id="deadline">'+(waiting?'Official teams and seeds appear automatically when confirmed.':demo?'Practice · Seed placeholders, not the official field':closed()?(hostedMarchMode&&data.eventStatus!=='open'?'Event closed · Saved brackets preserved':'Locked · '+dateText(t.lockAt)):'Edits close: '+dateText(t.lockAt))+'</p></div></div>'+
     (waiting?'':summary(displayPicks))+
-    '<div class="region-nav" aria-label="Bracket region">'+[...REGIONS,'Final Four'].map(r=>{const gs=t.games.filter(g=>g.region===r),n=gs.filter(g=>displayPicks[g.id]).length;return '<button data-region="'+r+'" class="'+(region===r?'active':'')+'" aria-pressed="'+(region===r)+'" '+(busy?'disabled':'')+'>'+r+(waiting?'':'<small>'+n+' / '+gs.length+'</small>')+'</button>';}).join('')+'</div>'+
+    '<div class="region-nav" aria-label="Bracket region">'+['All regions',...REGIONS,'Final Four'].map(r=>{const gs=t.games.filter(g=>r==='All regions'||g.region===r),n=gs.filter(g=>displayPicks[g.id]).length;return '<button data-region="'+r+'" class="'+(region===r?'active':'')+'" aria-pressed="'+(region===r)+'" '+(busy?'disabled':'')+'>'+(r==='All regions'?'Full bracket':r)+(waiting?'':'<small>'+n+' / '+gs.length+'</small>')+'</button>';}).join('')+'</div>'+
     '<div class="march-layout-nav" aria-label="Bracket layout"><button type="button" data-layout="bracket" aria-pressed="'+(bracketLayout==='bracket')+'" '+(busy?'disabled':'')+'>Bracket view</button><button type="button" data-layout="rounds" aria-pressed="'+(bracketLayout==='rounds')+'" '+(busy?'disabled':'')+'>Round by round</button></div>'+
-    '<nav class="march-round-shortcuts" data-layout="'+bracketLayout+'" aria-label="Jump to a tournament round">'+rounds.map(r=>'<button type="button" data-jump-round="'+r+'" data-round="'+r+'" aria-pressed="'+(bracketLayout==='rounds'&&round===r)+'" '+(busy?'disabled':'')+'>'+ROUNDS[r-1]+'</button>').join('')+'</nav>'+
-    '<p class="march-layout-help">'+(bracketLayout==='bracket'?'Swipe across the connected bracket. Tap a round above to jump.':region+' · '+ROUNDS[round-1]+'. Choose another region or round above.')+'</p>'+
-    '<div class="march-board-viewport" data-layout="'+bracketLayout+'" tabindex="0" aria-label="'+region+' bracket — scroll sideways for later rounds"><section class="bracket-board '+(region==='Final Four'?'national':'')+'" aria-label="'+region+' bracket"><svg class="march-connections" aria-hidden="true"></svg>'+columns.map(({r,side,index})=>'<section class="round-column '+(round===r?'mobile-active':'')+'" data-round="'+r+'" data-side="'+side+'"><h3 class="round-title">'+ROUNDS[r-1]+' <span>'+POINTS[r-1]+' pts per correct winner</span></h3><div class="round-matches">'+pathGames.filter(g=>g.round===r&&(index===undefined||Number(g.id.split('-').at(-1))===index)).map(g=>matchMarkup(g,displayPicks,stats,teams)).join('')+'</div></section>').join('')+'</section></div>'+
+    '<nav class="march-round-shortcuts" data-layout="'+bracketLayout+'" aria-label="Jump to a tournament round">'+rounds.map(r=>'<button type="button" data-jump-round="'+r+'" data-round="'+r+'" aria-pressed="'+((full||bracketLayout==='rounds')&&round===r)+'" '+(busy?'disabled':'')+'>'+ROUNDS[r-1]+'</button>').join('')+'</nav>'+
+    '<p class="march-layout-help">'+(full?'All 63 games · Both sides meet in the championship. Swipe or use the buttons below.':bracketLayout==='bracket'?region+' region · Swipe across its path, or choose Full bracket for all 63 games.':region+' · '+ROUNDS[round-1]+'. Choose another region or round above.')+'</p>'+
+    (full?'<div class="full-bracket-tools" aria-label="Move around the full bracket"><button data-bracket-side="left">← Left side</button><button data-bracket-side="center">Championship</button><button data-bracket-side="right">Right side →</button><button id="fitBracket" aria-pressed="'+fitFullBracket+'">'+(fitFullBracket?'Readable size':'Fit whole bracket')+'</button></div>':'')+
+    '<div class="march-board-viewport" data-layout="'+layout+'" tabindex="0" aria-label="'+(full?'Complete tournament':region)+' bracket — scroll sideways for later rounds">'+(full?fullBracketMarkup(t,g=>matchMarkup(g,displayPicks,stats,teams),ROUNDS,POINTS):'<section class="bracket-board '+(region==='Final Four'?'national':'')+'" aria-label="'+region+' bracket"><svg class="march-connections" aria-hidden="true"></svg>'+columns.map(({r,side,index})=>'<section class="round-column '+(round===r?'mobile-active':'')+'" data-round="'+r+'" data-side="'+side+'"><h3 class="round-title">'+ROUNDS[r-1]+' <span>'+POINTS[r-1]+' pts per correct winner</span></h3><div class="round-matches">'+pathGames.filter(g=>g.round===r&&(index===undefined||Number(g.id.split('-').at(-1))===index)).map(g=>matchMarkup(g,displayPicks,stats,teams)).join('')+'</div></section>').join('')+'</section>')+'</div>'+
     (bracketLayout==='rounds'?'<div class="march-round-pager">'+(round>rounds[0]?'<button id="prevRound" '+(busy?'disabled':'')+'>← '+ROUNDS[round-2]+'</button>':'<span></span>')+(round<rounds.at(-1)?'<button id="nextRound" '+(busy?'disabled':'')+'>'+ROUNDS[round]+' →</button>':region!=='Final Four'?'<button id="nextRegion" '+(busy?'disabled':'')+'>Next region →</button>':'')+'</div>':'')+
     (regionComplete?'<div class="march-flow-next"><button id="continueBracket" type="button" '+(busy?'disabled':'')+' data-next-region="'+(nextRegion||'Final Four')+'">'+(nextRegion?'Next region: '+nextRegion+' →':'Continue to Final Four →')+'</button></div>':'')+
     (!waiting?'<section class="submission"><div><h3 id="saveStatus" aria-live="polite" class="'+(!dirty&&submitted?'saved-tag':'')+'">'+(viewing?'Submitted bracket':escape(status))+'</h3><p id="marchSubmissionProgress">'+count+' of 63 picks · '+(viewing?bracketProgress(t.games,displayPicks,viewing.tie,viewing.winningTie).scores:p.scores)+' of 2 tiebreakers</p><small>'+(closed()?'The entry deadline has passed.':viewing?'Read only':demo?'Practice saves stay on this device.':'Edits allowed until the first Round of 64 tip-off.')+'</small></div><div class="submit-actions">'+(!viewing&&!closed()&&!data.hostView&&data.canSave!==false?'<button id="saveDraft" '+(busy?'disabled':'')+'>Save draft</button><button id="submit" class="primary" '+(busy?'disabled':'')+'>Lock in my picks</button>':'<span class="badge">READ ONLY</span>')+'</div><p id="marchSaveNote" role="status">'+escape(saveError)+'</p></section>':'')+
     '<div class="march-support-tools">'+(waiting?'<a href="./march-madness.html?demo=1">Try practice while you wait →</a>':'')+(!waiting&&!viewing?'<button id="finishTies" '+(busy?'disabled':'')+'>Tiebreakers '+p.scores+' / 2</button>':'')+'<details><summary>Bracket tools &amp; results</summary><div class="toolbar-actions">'+(canEdit()?'<button id="reset">Reset bracket</button>':'')+(demo?'<button id="demoResults" '+(busy?'disabled':'')+'>'+(Object.keys(t.results).length?'Clear sample results':'Preview sample results')+'</button>':waiting?'':'<button id="reloadSaved" '+(busy?'disabled':'')+'>Reload saved bracket</button>')+'</div><p>'+stats.points+' points · '+stats.max+' maximum possible · '+stats.correct+' correct</p><p>Changing a winner clears affected later picks. Correct picks are green; incorrect or eliminated picks are red.</p></details></div>';
   $('content').querySelector('.march-board-viewport').scrollLeft=horizontal;
-  const cleanupLines=mountBracketLines($('content'),t.games,displayPicks,bracketLayout);
+  const viewport=$('content').querySelector('.march-board-viewport'),board=viewport.querySelector('.bracket-board');
+  if(full&&fitFullBracket)board.style.zoom=Math.min(1,(viewport.clientWidth-8)/board.offsetWidth);
+  const cleanupLines=mountBracketLines($('content'),t.games,displayPicks,layout);
   cleanupBracket=cleanupLines;
+  if($('fitBracket'))$('fitBracket').onclick=()=>{fitFullBracket=!fitFullBracket;renderBracket({resetScroll:true})};
+  $('content').querySelectorAll('[data-bracket-side]').forEach(b=>b.onclick=()=>{const semis=t.games.filter(g=>g.round===5).sort((a,b)=>a.id.localeCompare(b.id)),targetId=b.dataset.bracketSide==='center'?'national-6-0':semis[b.dataset.bracketSide==='left'?0:1].sources[0].replace('-4-0','-1-0');$('content').querySelector('[data-match="'+targetId+'"]')?.scrollIntoView({block:'center',inline:'center'});});
   $('content').querySelectorAll('.march-layout-nav [data-layout]').forEach(b=>b.onclick=()=>{if(busy)return;bracketLayout=b.dataset.layout;renderBracket()});
-  $('content').querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>{if(busy)return;region=b.dataset.region;if(region!=='Final Four')regionalRegion=region;round=region==='Final Four'?5:1;renderBracket({resetScroll:true});});
+  $('content').querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>{if(busy)return;region=b.dataset.region;if(REGIONS.includes(region))regionalRegion=region;round=region==='Final Four'?5:1;renderBracket({resetScroll:true});});
   $('content').querySelectorAll('[data-jump-round]').forEach(b=>b.onclick=()=>jumpRound(Number(b.dataset.jumpRound)));
   $('content').querySelectorAll('[data-source-game]').forEach(b=>b.onclick=()=>jumpGame(t.games.find(g=>g.id===b.dataset.sourceGame)));
   if($('nextRound'))$('nextRound').onclick=()=>jumpRound(round+1);
