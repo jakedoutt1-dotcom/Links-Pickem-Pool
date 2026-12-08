@@ -32,7 +32,7 @@ try{for(const width of [320,390,1280]){
  assert.equal(await page.locator('.region-nav [data-region]:visible').count(),5);
  assert(await page.locator('.region-nav button').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().left>=0&&n.getBoundingClientRect().right<=innerWidth)),'Every region, including Final Four, fits on the phone');
  assert((await page.locator('.march-hero').boundingBox()).height<(width<760?140:190));
- assert.equal(await page.locator('.march-board-viewport').getAttribute('data-layout'),width<=760?'rounds':'bracket');
+ assert.equal(await page.locator('.march-board-viewport').getAttribute('data-layout'),'bracket');
  await page.locator('[data-match="East-1-0"]').scrollIntoViewIfNeeded();assert.equal(await page.locator('.submission').evaluate(el=>getComputedStyle(el).position),'static','Save controls stay in document flow');
  assert.equal(new URL(await page.locator('#linksSiteNavigation a').last().getAttribute('href'),origin).searchParams.get('pool'),'1','The shared Locker Room return preserves pool context');
  assert.equal(await page.locator('[data-game="East-1-0"] .name').first().evaluate(el=>getComputedStyle(el).textOverflow),'clip');
@@ -49,13 +49,13 @@ try{for(const width of [320,390,1280]){
  response.entry={player:'Alice',picks:full,tie:145,winningTie:75,submitted:true,version:2,savedAt:new Date().toISOString()};
  response.rows=rankEntries([{...response.entry,player:'Alice'},{...response.entry,player:'Amanda <script>unsafe</script>',tie:null,winningTie:null}],tournament.games,{});response.submittedCount=2;
  await page.reload();await page.getByRole('heading',{name:'Saved & entered ✓',exact:true}).waitFor();
- await page.getByRole('button',{name:'Pool standings',exact:true}).click();assert.equal(await page.locator('[data-entry]').count(),0,'Other brackets stay private before tip-off even if supplied by the fixture');
+ await page.getByRole('button',{name:'Leaderboard',exact:true}).click();assert.equal(await page.locator('[data-entry]').count(),0,'Other brackets stay private before tip-off even if supplied by the fixture');
  await page.getByRole('button',{name:'My bracket',exact:true}).click();await page.locator('#finishTies').click();await page.locator('#winningTie').fill('76');await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();await page.getByRole('heading',{name:'Saved & entered ✓',exact:true}).waitFor();assert.equal(writes.at(-1).winningTie,76,'Entered picks can still be edited and resubmitted');
  const beforeLock=writes.length;
  response.tournament.lockAt=new Date(Date.now()+60000).toISOString();response.serverNow=new Date().toISOString();await page.clock.install({time:new Date()});await page.reload();await page.locator('#marchPickProgress').waitFor();response.closed=true;response.serverNow=new Date(Date.now()+61000).toISOString();await page.clock.fastForward(61000);await page.getByText('READ ONLY',{exact:true}).waitFor();
  await page.locator('[data-region="West"]').click();await page.locator('[data-jump-round="2"]').click();assert.equal(await page.locator('[data-game]:enabled').count(),0,'Round changes cannot reopen edits after tip-off');
  response.closed=true;response.rows=rankEntries([{...response.entry,player:'Alice'},{...response.entry,player:'Amanda <script>unsafe</script>',tie:null,winningTie:null}],tournament.games,{});
- await page.locator('#refresh').click();await page.getByText('READ ONLY',{exact:true}).waitFor();await page.getByRole('button',{name:'Pool standings',exact:true}).click();await page.locator('.march-leaderboard').waitFor();assert.equal(await page.locator('.march-leaderboard thead th').count(),4);
+ await page.locator('#refresh').click();await page.getByText('READ ONLY',{exact:true}).waitFor();await page.getByRole('button',{name:'Leaderboard',exact:true}).click();await page.locator('.march-leaderboard').waitFor();assert.equal(await page.locator('.march-leaderboard thead th').count(),4);
  const button=await page.locator('[data-entry="1"]').boundingBox();assert(button.x+button.width<=width,'View bracket is visible without scrolling across stats');
  mkdirSync('output/march-easier',{recursive:true});await page.screenshot({path:'output/march-easier/leaderboard-'+width+'.png'});
  await page.locator('[data-entry="1"]').click();await page.locator('#viewPlayer').waitFor();assert.equal(await page.locator('#content script').count(),0);assert.equal(await page.locator('[data-game]:enabled').count(),0);

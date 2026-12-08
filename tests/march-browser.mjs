@@ -49,7 +49,7 @@ try{
   await page.getByRole('button',{name:'Lock in my picks',exact:true}).click();
   await page.getByRole('heading',{name:'Saved & entered ✓',exact:true}).waitFor();
   await page.getByText('Bracket tools & results',{exact:true}).click();await page.getByRole('button',{name:'Preview sample results',exact:true}).click();
-  await page.getByRole('button',{name:'Pool standings',exact:true}).click();
+  await page.getByRole('button',{name:'Leaderboard',exact:true}).click();
   assert.equal(await page.locator('tbody tr').count(),1);
   await page.getByRole('button',{name:'View bracket',exact:true}).click();
   assert.equal(await page.locator('[data-game]:enabled').count(),0);
@@ -60,7 +60,7 @@ try{
   phone.on('pageerror',e=>errors.push(e.message));
   await phone.goto(base+'/new-build/march-madness.html?demo=1');
   await phone.getByRole('heading',{name:'Your road to the title'}).waitFor();
-  assert.equal(await phone.locator('.march-board-viewport').getAttribute('data-layout'),'rounds');assert.equal(await phone.locator('.round-column:visible').count(),1);await phone.getByRole('button',{name:'Bracket view',exact:true}).click();await phone.waitForFunction(()=>document.querySelectorAll('.march-connections path').length===16);await phone.getByRole('button',{name:'Round by round',exact:true}).click();
+  assert.equal(await phone.locator('.march-board-viewport').getAttribute('data-layout'),'bracket');assert.equal(await phone.locator('.round-column:visible').count(),6);await phone.getByRole('button',{name:'Bracket view',exact:true}).click();await phone.waitForFunction(()=>document.querySelectorAll('.march-connections path').length===16);await phone.getByRole('button',{name:'Round by round',exact:true}).click();
   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await phone.locator('[data-game="East-1-0"]').first().click();
   await phone.locator('[data-game="East-1-1"]').first().click();
@@ -75,12 +75,12 @@ try{
   await poolPage.route('**/api/march?**',route=>route.fulfill({json:response}));
   await poolPage.goto(base+'/new-build/march-madness.html?pool=1');
   await poolPage.getByRole('heading',{name:'Your road to the title'}).waitFor();
-  await poolPage.getByRole('button',{name:'Pool standings',exact:true}).click();
+  await poolPage.getByRole('button',{name:'Leaderboard',exact:true}).click();
   await poolPage.getByRole('heading',{name:'The standings tip off with the tournament.'}).waitFor();
   assert.equal(await poolPage.getByRole('button',{name:'ADMIN',exact:true}).count(),0);
   await poolPage.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text}}});Object.defineProperty(navigator,'share',{configurable:true,value:async value=>{window.__shared=value}})});
   await poolPage.route('**/api/qr-invite',route=>route.fulfill({json:{poolName:'Links Test Pool',poolCode:'LINKS',expiresAt:new Date(Date.now()+86400000).toISOString(),url:base+'/new-build/join.html?qr=test-invite'}}));
-  response.tournament=null;await poolPage.reload();await poolPage.getByRole('heading',{name:'Tournament lineup coming soon'}).waitFor();assert.equal(await poolPage.locator('[data-game]:enabled').count(),0);assert.equal(await poolPage.locator('.team img').count(),0);assert.equal(await poolPage.locator('[data-match]').count(),17);assert.doesNotMatch(await poolPage.locator('.bracket-board').innerText(),/Duke|Alabama|Florida|UConn/);assert.match(await poolPage.locator('#content').innerText(),/appear automatically when confirmed/i);
+  response.tournament=null;await poolPage.reload();await poolPage.getByRole('heading',{name:'Official bracket · Field coming soon'}).waitFor();assert.equal(await poolPage.locator('[data-game]:enabled').count(),0);assert.equal(await poolPage.locator('.team img').count(),0);assert.equal(await poolPage.locator('[data-match]').count(),17);assert.doesNotMatch(await poolPage.locator('.bracket-board').innerText(),/Duke|Alabama|Florida|UConn/);assert.match(await poolPage.locator('#content').innerText(),/appear automatically when confirmed/i);
   await poolPage.getByRole('button',{name:'Share pool',exact:true}).click();await poolPage.locator('dialog svg').waitFor();await poolPage.getByRole('button',{name:'Copy Invite',exact:true}).click();assert.match(await poolPage.evaluate(()=>window.__copied),/join.html\?qr=test-invite&game=march/);assert.match(await poolPage.locator('dialog[open] h2').innerText(),/March Madness/);
   await poolPage.getByRole('button',{name:'Share Invite',exact:true}).click();assert.equal((await poolPage.evaluate(()=>window.__shared)).url,base+'/new-build/join.html?qr=test-invite&game=march');await poolPage.getByRole('button',{name:'Close',exact:true}).click();
   response.tournament=t;await poolPage.reload();await poolPage.getByRole('heading',{name:'Your road to the title'}).waitFor();

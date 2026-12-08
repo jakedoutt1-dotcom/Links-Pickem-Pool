@@ -50,7 +50,7 @@ Before the field is confirmed, the game page shows a colored bracket with seed p
 
 ## LINKS-hosted challenge and restaurant events
 
-The public event overview is `/new-build/march-challenge.html`. The hosted bracket is `/new-build/march-madness.html?event=links&season=2027`. Owner management is `/new-build/march-challenge-admin.html`, linked from LINKS Admin. A public GET does not provision a pool. Save draft branding first, preview it, then explicitly open registration to create the dedicated hosted pool.
+The homepage opens the hosted bracket directly. Existing `/new-build/march-challenge.html` links redirect to the same hub while preserving season and owner-preview context. The hosted bracket is `/new-build/march-madness.html?event=links&season=2027`. Owner management is `/new-build/march-challenge-admin.html`, linked from LINKS Admin. A public GET does not provision a pool. Save draft branding first, preview it, then explicitly open registration to create the dedicated hosted pool.
 
 The campaign has Hosted by and Presented by name/logo/link slots, supporting sponsors, and gold/silver/bronze prize cards. Unknown details say To be announced. The existing image-upload service stores logos; rendered URLs are HTTPS and text is escaped. Sponsor settings use optimistic versions.
 
@@ -69,3 +69,9 @@ The NCAA's 2027 field contains 76 teams and 12 Opening Round games. LINKS retain
 - Synthetic load: 150 verified-account workflows, 100 concurrent, 1,350 successful requests, 150 drafts and complete submissions. Real email and sports services were mocked, data was in-memory, and there were no real emails or production load requests. This does not certify live Cloudflare D1 or email-provider capacity. The runnable check is `tests/load/signup-hosted-march.mjs`; local report is `output/scale-readiness/signup-hosted-march.json`.
 
 Actual 2027 team identities and provider payloads must still be checked when the field is announced. Until then, official pages retain placeholders and the importer fails closed. No fictitious teams, sponsor commitments or prize values are published.
+
+## Bracket-first challenge hub
+
+The hosted hub displays a read-only connected bracket even while registration is a draft. It does not create an event, join a player, fabricate official teams, or call the private March API for a visitor. Registration/signup controls stay above the bracket; counts, sharing, host/sponsor logos, and prizes sit below. The approved homepage hero links directly to this hub, and its hub artwork jumps to the bracket. Practice is an optional link below the official waiting bracket.
+
+March now defaults to the connected bracket at phone and desktop widths, with all four regions, Final Four, Championship, and six round shortcuts available. Round by round remains optional. Match cards use the College Playoff blue/green/purple/gold palette with teal for Elite Eight; only the picked team receives the round-colored highlight. Final result win/loss colors are retained. Existing private-pool sessions, entries, scoring, deadlines, and save access are unchanged.
