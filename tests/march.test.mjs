@@ -79,6 +79,8 @@ test('authenticated API: complete entry lifecycle, privacy, revisions, field fre
     const start=await call('player'),games=start.data.tournament.games,picks=filled(games);
     assert.equal(games.length,63,'Player visit automatically opens the full bracket');assert.deepEqual(start.data.tournament.pairing,['East','South','West','Midwest']);
     assert.equal(start.data.revision,1);assert.deepEqual(start.data.rows,[]);
+    const switchedPlayer=await call('player',{action:'save',expectedPlayer:'Other player',picks:{},tie:null,submitted:false,version:0,revision:1});assert.equal(switchedPlayer.status,409,'A changed pool login cannot receive another player’s draft');assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM links_march_entries').get().n,0);
+
     const invalid=await call('player',{action:'save',picks:{'national-6-0':'1'},tie:140,submitted:false,version:0,revision:1});assert.equal(invalid.status,400);
     assert.equal((await call('player',{action:'save',picks:{},tie:140,submitted:true,version:0,revision:1})).status,400);
     const draft=await call('player',{action:'save',picks:{[games[0].id]:picks[games[0].id]},tie:null,submitted:false,version:0,revision:1});assert.equal(draft.status,200);

@@ -31,9 +31,10 @@ async function api(options={}) {
   if(!response.ok)throw Object.assign(Error(body.error||'The bracket service could not complete this request.'),{status:response.status});
   return body;
 }
-function showHostedReauth(){
- showMessage('Your LINKS account changed or signed out. Your unsaved choices are still here. Return to the original account before saving.',true);
- const link=document.createElement('a');link.href='./links-login.html?next=march-event&season='+season;link.target='_blank';link.rel='noopener';link.textContent='Open LINKS account in another tab →';$('message').append(document.createElement('br'),link);
+function showBracketReauth(){
+ const account=hostedMarchMode?'LINKS account':'pool login';
+ showMessage('Your '+account+' changed or signed out. Your unsaved choices are still here. Return to the original account before saving.',true);
+ const link=document.createElement('a');link.href=hostedMarchMode?'./links-login.html?next=march-event&season='+season:'./pool-login.html?code='+encodeURIComponent(pool);link.target='_blank';link.rel='noopener';link.textContent=hostedMarchMode?'Open LINKS account in another tab →':'Open pool sign-in in another tab →';$('message').append(document.createElement('br'),link);
 }
 function onHostedStatus(state){
  if(!data)return;
@@ -43,7 +44,7 @@ function onHostedStatus(state){
  data.canSave=state.status==='open'&&identityOK&&!data.hostView;
  if(prior!==data.canSave||previousStatus!==state.status){if(view==='bracket'&&!busy)renderBracket();navigation();}
  if(data.hostView)return;
- if(!identityOK)showHostedReauth();
+ if(!identityOK)showBracketReauth();
  else if(state.status!=='open')showMessage('This event is closed. Saved brackets are preserved.');
  else if(prior===false)showMessage('Access restored. Your choices are still here.');
 }
@@ -63,14 +64,14 @@ async function load() {
     } else {
       const next=await api();
       if(!hostedMarchMode&&next.eventStatus){location.replace('./march-madness.html?event=links&season='+encodeURIComponent(next.season));return;}
-      if(hostedMarchMode&&dirty&&bracketOwner!==null&&next.player!==bracketOwner){if(data)data.canSave=false;showHostedReauth();return;}
-      if(hostedMarchMode&&!dirty)bracketOwner=next.player;
+      if(dirty&&bracketOwner!==null&&next.player!==bracketOwner){if(data)data.canSave=false;showBracketReauth();return;}
+      if(!dirty)bracketOwner=next.player;
       clockOffset=Number.isFinite(Date.parse(next.serverNow))?Date.parse(next.serverNow)-Date.now():0;
       data=next;if(viewing)viewing=closed()?(data.rows||[]).find(row=>row.player===viewing.player)||null:null;
       if(!dirty){picks=cleanPicks(data.tournament?.games||[],data.entry?.picks||{});tie=data.entry?.tie??null;winningTie=data.entry?.winningTie??null;version=data.entry?.version||0;submitted=!!data.entry?.submitted;savedAt=data.entry?.savedAt||null;}
     }
     showMessage(data.warning||'');
-  }catch(e){if(hostedMarchMode&&e.status===401){if(data)data.canSave=false;showHostedReauth()}else showMessage(e.message,true);if(!data)$('content').innerHTML='<section class="empty-panel"><h2>Unable to open this pool</h2><p>'+escape(e.message)+'</p><a href="'+(hostedMarchMode?'./links-login.html?next=march-event&season='+season:'./pool-login.html?code='+encodeURIComponent(pool))+'">Sign in to '+(hostedMarchMode?'LINKS':'your pool')+'</a></section>';}
+  }catch(e){if(e.status===401){if(data)data.canSave=false;showBracketReauth()}else showMessage(e.message,true);if(!data)$('content').innerHTML='<section class="empty-panel"><h2>Unable to open this pool</h2><p>'+escape(e.message)+'</p><a href="'+(hostedMarchMode?'./links-login.html?next=march-event&season='+season:'./pool-login.html?code='+encodeURIComponent(pool))+'">Sign in to '+(hostedMarchMode?'LINKS':'your pool')+'</a></section>';}
   finally{busy=false;$('refresh').disabled=false;$('season').disabled=true;if(data)render();}
 }
 function navigation() {
@@ -81,7 +82,7 @@ function navigation() {
   if(!demo&&!hostedMarchMode&&data.role==='admin'){const share=document.createElement('button');share.type='button';share.textContent='Share pool';share.onclick=async()=>{share.disabled=true;try{await (await import('./invite-qr.mjs?v=bracket-events1')).openInviteQR(pool,{game:'march'})}catch(error){showMessage(error.message,true)}finally{share.disabled=false}};$('mainNav').append(share);}
   $('identity').textContent=data.pool.name+(demo?' · Sample field':(' · '+(data.player||'Commissioner')));
   $('modeBadge').dataset.view=data.hostView?'host':'player';
-  $('modeBadge').textContent=data.preview?'OFFICIAL BRACKET · FIELD PENDING':data.hostView?'HOST VIEW':demo?'PRACTICE MODE':closed()?'BRACKETS LOCKED':hostedMarchMode&&data.canSave===false?'ACCOUNT ACCESS NEEDED':data.tournament?'BRACKETS OPEN':'AWAITING THE FIELD';
+  $('modeBadge').textContent=data.preview?'OFFICIAL BRACKET · FIELD PENDING':data.hostView?'HOST VIEW':demo?'PRACTICE MODE':closed()?'BRACKETS LOCKED':data.canSave===false?(hostedMarchMode?'ACCOUNT ACCESS NEEDED':'SIGN IN TO SAVE'):data.tournament?'BRACKETS OPEN':'AWAITING THE FIELD';
 }
 function empty(title,description,action='') {return '<section class="empty-panel"><span class="eyebrow">THE ROAD TO THE FINAL FOUR</span><h2>'+title+'</h2><p>'+description+'</p>'+action+'</section>';}
 function render() {
@@ -210,11 +211,11 @@ async function save(final) {
   saveError='';busy=true;renderBracket();showMessage(final?'Submitting your bracket…':'Saving your draft…');
   try {
     if(demo){const now=new Date().toISOString();localStorage.setItem(practiceKey,JSON.stringify({picks,tie,winningTie,submitted:final,savedAt:now}));savedAt=now;}
-    else {const result=await api({body:{action:'save',picks,tie,winningTie,submitted:final,version,revision:data.revision,...(hostedMarchMode?{expectedPlayer:bracketOwner}:{})}});version=result.version;savedAt=result.savedAt;}
+    else {const result=await api({body:{action:'save',picks,tie,winningTie,submitted:final,version,revision:data.revision,expectedPlayer:bracketOwner}});version=result.version;savedAt=result.savedAt;}
     submitted=final;dirty=false;
     if(demo)practiceRows();
     showMessage(final?(demo?'Practice bracket submitted on this device.':'Your bracket is submitted. You can revise and resubmit it until tip-off.'):'Draft saved. Submit your completed bracket before tip-off.');
-  }catch(e){saveError=e.message;showMessage(e.message,true);}
+  }catch(e){saveError=e.message;if(e.status===409&&/signed-in player changed/i.test(e.message)){data.canSave=false;showBracketReauth()}else showMessage(e.message,true);}
   finally{busy=false;renderBracket();}
 }
 function renderScores() {

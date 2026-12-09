@@ -66,7 +66,7 @@ export async function onRequest({request,env}) {
     }
     if(b.action!=='save')throw fail('Unknown bracket action.');
     if(hosted.hosted&&!hosted.canSave)throw fail(session.viewOnly?'The LINKS host view cannot submit a bracket. Join separately with your player account.':'The LINKS challenge is not accepting bracket changes right now.',403);
-    if(hosted.hosted&&b.expectedPlayer!==session.player_name)throw fail('Your signed-in player changed. Reload this challenge before saving; your saved brackets are unchanged.',409);
+    if((hosted.hosted||b.expectedPlayer!==undefined)&&b.expectedPlayer!==session.player_name)throw fail('Your signed-in player changed. Reload this bracket before saving; your saved brackets are unchanged.',409);
     if(!tournament)throw fail('The official tournament field and regional paths are not available yet. The bracket opens automatically when they are confirmed.',409);
     if(closed)throw fail('Brackets locked at the first Round of 64 tip-off.',403);
     if(!session.player_name)throw fail('Sign in as a pool player to save a bracket.',403);

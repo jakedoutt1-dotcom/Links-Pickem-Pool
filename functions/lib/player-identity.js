@@ -48,7 +48,19 @@ async function connectionChoices(db,a,current=null){
  return [...choices.values()];
 }
 async function revoke(db,id,sessionHash=null){const where=sessionHash?'session_hash=?':'account_id=?',arg=sessionHash||id;await db.batch([db.prepare('DELETE FROM pool_sessions WHERE token IN (SELECT token FROM links_id_bridges WHERE '+where+')').bind(arg),db.prepare('DELETE FROM links_id_bridges WHERE '+where).bind(arg),db.prepare('DELETE FROM links_id_sessions WHERE '+(sessionHash?'token_hash=?':'account_id=?')).bind(arg)])}
-async function challenge(db,payload,env,request){const id=random(),nums=new Uint32Array(1);crypto.getRandomValues(nums);const code=String(nums[0]%1000000).padStart(6,'0');await db.prepare('INSERT INTO links_id_challenges(id,code_hash,payload,expires_at) VALUES(?,?,?,?)').bind(id,await hash(id+':'+code),JSON.stringify(payload),Date.now()+600000).run();if(identityTestHost(new URL(request.url).hostname))return reply({challenge:id,testCode:code,message:'Email preview'});const sent=await sendPoolEmail(env,payload.email,{subject:'Your LINKS verification code',text:'Your LINKS code is '+code+'. It expires in 10 minutes. If you did not request this, ignore this email.',html:'<h1>Your LINKS code</h1><p style="font-size:30px">'+code+'</p><p>Expires in 10 minutes. If you did not request this, ignore this email.</p>'},'identity-'+id);if(!sent.sent){await db.prepare('DELETE FROM links_id_challenges WHERE id=?').bind(id).run();fail('We could not send your code. Please try again shortly.',503)}return reply({challenge:id,message:'Check your email for a six-digit code.'})}
+const recoveryMessage='If an account or recent setup matches, check your email for a recovery code.';
+async function challenge(db,payload,env,request){
+ const id=random(),nums=new Uint32Array(1);crypto.getRandomValues(nums);const code=String(nums[0]%1000000).padStart(6,'0');
+ await db.prepare('INSERT INTO links_id_challenges(id,code_hash,payload,expires_at) VALUES(?,?,?,?)').bind(id,await hash(id+':'+code),JSON.stringify(payload),Date.now()+600000).run();
+ const recovery=['reset','reset-registration','reset-missing'].includes(payload.type),message=recovery?recoveryMessage:'Check your email for a six-digit code.';
+ // An inert challenge gives unknown emails the same public retry/cooldown flow.
+ // It stores no email, sends no message, exposes no preview code and cannot reset an account.
+ if(payload.type==='reset-missing')return reply({challenge:id,message});
+ if(identityTestHost(new URL(request.url).hostname))return reply({challenge:id,testCode:code,message:recovery?recoveryMessage:'Email preview'});
+ const sent=await sendPoolEmail(env,payload.email,{subject:'Your LINKS verification code',text:'Your LINKS code is '+code+'. It expires in 10 minutes. If you did not request this, ignore this email.',html:'<h1>Your LINKS code</h1><p style="font-size:30px">'+code+'</p><p>Expires in 10 minutes. If you did not request this, ignore this email.</p>'},'identity-'+id);
+ if(!sent.sent){await db.prepare('DELETE FROM links_id_challenges WHERE id=?').bind(id).run();fail('We could not send your code. Please try again shortly.',503)}
+ return reply({challenge:id,message});
+}
 async function consume(db,b){const c=await db.prepare('UPDATE links_id_challenges SET attempts=attempts+1 WHERE id=? AND expires_at>? AND attempts<5 RETURNING *').bind(String(b.challenge||''),Date.now()).first();if(!c||!equal(c.code_hash,await hash(String(b.challenge)+':'+String(b.code||''))))fail('That code is incorrect or expired. Request a new code.');const consumed=await db.prepare('DELETE FROM links_id_challenges WHERE id=? RETURNING id').bind(c.id).first();if(!consumed)fail('That code was already used.');return JSON.parse(c.payload)}
 async function finishRegistration(db,p){const statements=[db.prepare('INSERT INTO links_id_accounts VALUES(?,?,?,?,?,?,?)').bind(p.id,p.username,p.email,p.display_name,p.salt,p.password_hash,new Date().toISOString())];if(p.member){const member=await db.prepare('SELECT u.* FROM pool_players u LEFT JOIN newbuild_player_access x ON x.pool_id=u.pool_id AND x.player_name=u.name WHERE u.pool_id=? AND u.name=? AND COALESCE(x.status,\'active\')=\'active\'').bind(p.member.poolId,p.member.playerName).first();if(!member||await hash(member.salt+':'+member.password_hash)!==p.member.credential)fail('Pool membership changed. Sign in to your pool again.');statements.push(linkStatement(db,p.id,p.member))}await db.batch(statements);}
 export async function identityRequest(context){const {request,env}=context;
@@ -79,7 +91,7 @@ export async function identityRequest(context){const {request,env}=context;
  const row=await db.prepare('SELECT * FROM links_id_challenges WHERE id=? AND expires_at>?').bind(String(b.challenge||''),Date.now()-86400000).first();
  if(!row)fail('Start setup or password recovery again to request a new code.');
  if(row.expires_at>Date.now()+540000)fail('Please wait one minute before requesting another code.',429);
- const p=JSON.parse(row.payload);if(!['register','reset','reset-registration'].includes(p.type))fail('Request a new code.');
+ const p=JSON.parse(row.payload);if(!['register','reset','reset-registration','reset-missing'].includes(p.type))fail('Request a new code.');
  const result=await challenge(db,p,env,request);await db.prepare('DELETE FROM links_id_challenges WHERE id=?').bind(row.id).run();return result;
  }
  if(action==='recover'){
@@ -87,7 +99,7 @@ export async function identityRequest(context){const {request,env}=context;
  if(found)return challenge(db,{type:'reset',accountId:found.id,email:found.email},env,request);
  const pending=await db.prepare("SELECT payload FROM links_id_challenges WHERE json_extract(payload,'$.type')='register' AND json_extract(payload,'$.email')=? AND expires_at>? ORDER BY expires_at DESC LIMIT 1").bind(email,Date.now()-86400000).first();
  if(pending){const p=JSON.parse(pending.payload);return challenge(db,{...p,type:'reset-registration'},env,request)}
- return reply({challenge:random(),message:'If an account or recent setup matches, check your email for a recovery code.'});
+ return challenge(db,{type:'reset-missing'},env,request);
  }
  if(action==='reset'){
  const password=String(b.password||'');if(password.length<10||password.length>256)fail('Use a password of 10–256 characters.');const p=await consume(db,b);if(!['reset','reset-registration'].includes(p.type))fail('Request a recovery code.');const salt=random(),digest=await passwordHash(password,salt);

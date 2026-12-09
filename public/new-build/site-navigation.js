@@ -16,13 +16,32 @@
   if(page==='control-center')link('Game Room','/new-build/game-room.html');
   else link('← Back to Locker Room','/new-build/control-center.html');
   document.body.prepend(nav);
+  const roomReturn=page==='control-center'?null:nav.lastElementChild;
+  function roomURL(value){try{const url=new URL(value,location.href);return url.origin===location.origin&&/\/control-center(?:\.html)?\/?$/.test(url.pathname)?url:null}catch{return null}}
+  function syncRoomReturn(){
+   if(!roomReturn)return;
+   const params=new URLSearchParams(location.search),hosted=params.get('event')==='links';
+   let pool=hosted?'':(params.get('returnPool')||params.get('pool')||'').trim();
+   if(!hosted&&!pool){
+    // Some boards learn their pool after loading. Use their explicit return
+    // control, never a different pool left in browser storage.
+    for(const control of document.querySelectorAll('a[data-links-room-shortcut],a.game-back,a.back,#formatPoolLink,#formatBack,#poolLink,#cfpBack')){
+     if(nav.contains(control))continue;const url=roomURL(control.getAttribute('href'));if(url?.searchParams.get('pool')){pool=url.searchParams.get('pool');break}
+    }
+   }
+   const href='/new-build/control-center.html'+(pool?'?'+new URLSearchParams({pool}):'');
+   if(roomReturn.getAttribute('href')!==href)roomReturn.setAttribute('href',href);
+  }
+  roomReturn?.addEventListener('click',syncRoomReturn);
+  window.addEventListener('popstate',syncRoomReturn);
+  syncRoomReturn();
   // Keep the shared Home control; preserve clickable logos and game-specific exits.
   function removeDuplicateHome(){
    for(const control of document.querySelectorAll('a[href],button[data-nav],button[data-go]')){
     if(nav.contains(control))continue;
     if(page!=='control-center'&&control.matches('a[href]')){
      const label=control.textContent.trim().replace(/[←→‹›↩🏠]/gu,'').trim();
-     const target=new URL(control.getAttribute('href'),location.href);
+     let target;try{target=new URL(control.getAttribute('href'),location.href)}catch{continue}
      if(target.origin===location.origin&&duplicateRoom.test(target.pathname)&&/^(?:(?:back|return|go)\s+to\s+)?(?:my\s+)?(?:game room|locker room|pools)$/i.test(label)){
       control.setAttribute('data-links-room-shortcut','');control.hidden=true;
      }
@@ -35,12 +54,13 @@
     if(target){try{const u=new URL(target,location.href);home=u.origin===location.origin&&['/','/index.html','/index','/new-build/','/new-build/index.html','/new-build/index'].includes(u.pathname)}catch{}}
     if(home&&!control.hasAttribute('data-links-duplicate-home')){control.setAttribute('data-links-duplicate-home','');control.hidden=true;}
    }
+   syncRoomReturn();
   }
   style.textContent+='[data-links-duplicate-home],[data-links-room-shortcut]{display:none!important}';
   removeDuplicateHome();
   const observer=new MutationObserver(removeDuplicateHome);
-  observer.observe(document.body,{childList:true,subtree:true});
-  window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['href']});
+  window.addEventListener('pagehide',()=>{observer.disconnect();window.removeEventListener('popstate',syncRoomReturn)},{once:true});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

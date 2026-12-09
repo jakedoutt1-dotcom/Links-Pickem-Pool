@@ -1,6 +1,6 @@
 import {courses} from './mini-golf-courses.mjs?v=course18-1';
 export function connectRoom({reset,restore,onState=()=>{}}){
-const $=id=>document.getElementById(id);let room='',token='',round=0,phase='',submitted=false,pending=null,polling=false;const storage='links-mini-room-v1';
+const $=id=>document.getElementById(id);let room='',token='',round=0,phase='',submitted=false,pending=null,polling=false,entering=false;const storage='links-mini-room-v1';
 try{const saved=JSON.parse(localStorage.getItem(storage)||'null');if(saved){room=saved.room;token=saved.token}}catch{}
 const invited=new URLSearchParams(location.search).get('room');if(invited&&invited.toUpperCase()!==room)room='';
 if(!token)token=crypto.randomUUID()+crypto.randomUUID();
@@ -22,7 +22,7 @@ $('roomStatus').textContent=phase==='lobby'?'Waiting for the host to start.':pha
 $('startRound').hidden=!b.host||phase==='playing'||b.complete;$('startRound').textContent=phase==='results'?'Start next hole':'Start course';$('endRound').hidden=!b.host||phase!=='playing';
 $('roomPlayers').replaceChildren();const rows=b.players.slice();if(phase==='results')rows.sort((a,b)=>(a.total??(a.dnf?999:a.score))-(b.total??(b.dnf?999:b.score)));let rank=0,last=null;rows.forEach((p,i)=>{const li=document.createElement('li');if(phase==='results'){const total=p.holesPlayed?p.total:(p.dnf?999:p.score);if(total!==last){rank=i+1;last=total}li.textContent=rank+'. '+p.name+' — '+(p.dnf?'Did not finish':p.score+' strokes')+(p.holesPlayed?' · Total '+p.total+' ('+p.holesPlayed+' holes)':'')}else li.textContent=p.name+(p.finished?' · Finished':' · '+(phase==='lobby'?'Ready':'Playing'));$('roomPlayers').append(li)});$('roomError').textContent=finishError?finishError.message:'';onState(b);return true;
 }catch(e){error(e);return false}finally{polling=false}}
-async function enter(action){try{const b=await api(action,{room:$('roomInput').value.trim().toUpperCase(),name:$('playerName').value});room=b.room;try{localStorage.setItem('links-putt-seat-'+room,token)}catch{}round=0;phase='lobby';pending=null;submitted=false;persist();reset();await sync()}catch(e){error(e)}}
+async function enter(action){if(entering)return;entering=true;const controls=[$('createRoom'),$('joinRoom')];controls.forEach(button=>button.disabled=true);try{const b=await api(action,{room:$('roomInput').value.trim().toUpperCase(),name:$('playerName').value});room=b.room;try{localStorage.setItem('links-putt-seat-'+room,token)}catch{}round=0;phase='lobby';pending=null;submitted=false;persist();reset();await sync()}catch(e){error(e)}finally{entering=false;controls.forEach(button=>button.disabled=false)}}
 $('createRoom').onclick=()=>enter('create');$('joinRoom').onclick=()=>enter('join');async function start(){try{await api('start');return await sync()}catch(e){error(e);return false}}
 $('startRound').onclick=start;
 $('endRound').onclick=async()=>{if(!confirm('End this round? Unfinished players will be marked Did not finish.'))return;try{await api('end');await sync()}catch(e){error(e)}};

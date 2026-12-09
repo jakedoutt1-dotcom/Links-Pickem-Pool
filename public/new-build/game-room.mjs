@@ -29,4 +29,17 @@ function moveShelf(direction){const card=carousel.querySelector('.game');carouse
 $('gamePrev').onclick=()=>moveShelf(-1);$('gameNext').onclick=()=>moveShelf(1);
 carousel.addEventListener('scroll',shelfEdges,{passive:true});new ResizeObserver(shelfEdges).observe(carousel);
 carousel.addEventListener('keydown',e=>{if(e.target===carousel&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();moveShelf(e.key==='ArrowLeft'?-1:1)}});shelfEdges();
+
+// A room code chooses an existing guest-join screen; no game state is changed here.
+const joinGames=new Set(['poker-night','mini-golf','trivia-rally','million-point','friend-challenge','trivia-night']);
+for(const id of ['joinGame','joinRoomCode'])$(id).addEventListener('input',()=>{$('joinGameStatus').textContent=''});
+$('joinGameForm').onsubmit=event=>{
+ event.preventDefault();const game=$('joinGame').value,code=$('joinRoomCode').value.replace(/\s+/g,'').toUpperCase();
+ $('joinGameStatus').textContent='';
+ if(!joinGames.has(game)){$('joinGameStatus').textContent='Choose the game your host is playing.';$('joinGame').focus();return}
+ if(!/^[A-F0-9]{10}$/.test(code)){$('joinGameStatus').textContent='Enter the 10-character room code from your host. It uses letters A–F and numbers 0–9.';$('joinRoomCode').focus();return}
+ $('joinRoomCode').value=code;const target=new URL('./'+game+'.html',location.href);target.searchParams.set('room',code);location.assign(target.href);
+};
+document.querySelector('a[href="#joinGameDetails"]').onclick=()=>{$('joinGameDetails').open=true;$('joinGame').focus()};
+
 await load();

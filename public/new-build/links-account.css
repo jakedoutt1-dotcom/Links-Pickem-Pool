@@ -3,3 +3,7 @@
 .legacy-login-panel{padding-top:14px;margin-top:20px;border-top:1px solid #766339}.legacy-login-panel summary{min-height:44px;padding:12px 0;color:#efd17e;font-size:14px;font-weight:700;line-height:1.5;cursor:pointer}.legacy-login-panel summary:focus-visible{outline:3px solid #f2ca71;outline-offset:3px;border-radius:5px}.legacy-login-content{padding-top:4px}.legacy-login-panel p{line-height:1.55;font-size:13px}#legacySearchStatus{color:#efd17e;line-height:1.5}#legacySearchStatus:empty{display:none}#accountForm h3{line-height:1.3}
 
 .login-guidance{line-height:1.6}.login-guidance a{color:#efd17e;text-underline-offset:4px}#newLoginForm{scroll-margin-top:24px}
+
+/* Account forms use their grid gap instead of stacking old card margins. */
+#accountForm form label{margin:0}#accountForm form input:not([type=checkbox]){margin:0!important}#accountForm form .action{margin:0}
+@media(max-width:600px){.login-layout:has(#accountForm) .login-welcome{margin-bottom:16px}.login-layout:has(#accountForm) .login-welcome .login-eyebrow{margin:0 0 6px}.login-layout:has(#accountForm) .login-welcome h1{font-size:26px;line-height:1.12;margin:8px 0}.login-layout:has(#accountForm) #loginWelcomeCopy{font-size:13px;line-height:1.4;margin:6px 0 0}}
