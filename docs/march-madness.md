@@ -79,3 +79,5 @@ March now defaults to the connected bracket at phone and desktop widths, with al
 ## Complete tournament bracket
 
 Full bracket is the initial March view, with all 63 games: 32 / 16 / 8 / 4 / 2 / 1. The four regions form two mirrored sides and their published semifinal source games determine placement, so it does not assume a fixed East/West pairing. Both semifinals flank the championship. Left side / Championship / Right side controls pan to the corresponding path; Fit whole bracket shows an overview and Readable size restores full-size cards. Round shortcuts in the complete view pan to a real matchup instead of hiding the other regions. Focused region and round-by-round views remain available. All game IDs, picks, scoring, entry access and lock times remain unchanged.
+
+March player pages show only the active tournament year as a static label. Past-year choices are removed, and old year links keep their pool/event context while opening the active tournament. Stored historical brackets and the historical API remain intact.

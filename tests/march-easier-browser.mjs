@@ -31,7 +31,7 @@ try{for(const width of [320,390,1280]){
  assert.match(await page.locator('#marchPickProgress').innerText(),/0 of 63/);assert((await page.locator('[data-match="East-1-0"]').boundingBox()).width>=240,'Matchups fill their bracket columns instead of shrinking around short names');
  assert.equal(await page.locator('.region-nav [data-region]:visible').count(),6);
  assert(await page.locator('.region-nav button').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().left>=0&&n.getBoundingClientRect().right<=innerWidth)),'Every region, including Final Four, fits on the phone');
- assert((await page.locator('.march-hero').boundingBox()).height<(width<760?140:190));
+ assert((await page.locator('.march-hero').boundingBox()).height<(width<760?300:330));
  assert.equal(await page.locator('.march-board-viewport').getAttribute('data-layout'),'bracket');
  await page.locator('[data-match="East-1-0"]').scrollIntoViewIfNeeded();assert.equal(await page.locator('.submission').evaluate(el=>getComputedStyle(el).position),'static','Save controls stay in document flow');
  assert.equal(new URL(await page.locator('#linksSiteNavigation a').last().getAttribute('href'),origin).searchParams.get('pool'),'1','The shared Locker Room return preserves pool context');

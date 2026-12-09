@@ -8,7 +8,7 @@
   <script src="./session-security.js"></script>
   <link rel="icon" href="/links-small-logo.png">
   <link rel="stylesheet" href="./march.css?v=full-bracket1"><link rel="stylesheet" href="./march-challenge.css?v=bracket-first2">
-<link rel="stylesheet" href="./links-stadium-theme.css?v=1"><script src="/new-build/site-navigation.js?v=1" defer></script><link rel="stylesheet" href="./pool-admin-dashboard.css"><script src="./pool-admin-dashboard.js" defer></script><script src="/new-build/logo-shine.js?v=sitewide-shine2" defer></script></head>
+<link rel="stylesheet" href="./links-stadium-theme.css?v=1"><script src="/new-build/site-navigation.js?v=1" defer></script><link rel="stylesheet" href="./pool-admin-dashboard.css"><script src="./pool-admin-dashboard.js" defer></script><script src="/new-build/logo-shine.js?v=sitewide-shine2" defer></script><link rel="stylesheet" href="./game-headers.css?v=1"><script type="module" src="./game-headers.mjs?v=1"></script></head>
 <body>
   <a class="skip" href="#content">Skip to bracket</a>
   <header class="site-header">
@@ -21,7 +21,7 @@
       <div class="hero-copy"><h1>March Madness<br><em>Pick’em</em></h1><p>63 games. Your picks. One champion.</p></div>
     </section>
     <section id="hostedMarchBrand" class="march-event-branding" hidden></section><section id="hostedMarchEvent" hidden></section><div id="marchPoolWorkspace"><section id="marchReveal" class="march-reveal" hidden aria-label="Official field countdown"></section>
-    <section class="pool-bar"><div><span id="modeBadge" class="badge">MARCH MADNESS</span><p id="identity">Loading your bracket…</p></div><div class="season-control"><label for="season">Tournament year</label><select id="season"></select><button id="refresh" title="Refresh tournament">Refresh</button></div></section>
+    <section class="pool-bar"><div><span id="modeBadge" class="badge">MARCH MADNESS</span><p id="identity">Loading your bracket…</p></div><div class="season-control"><span id="seasonLabel">Current tournament</span><select id="season" aria-label="Current tournament year" hidden disabled></select><button id="refresh" title="Refresh tournament">Refresh</button></div></section>
     <div id="practiceNotice" class="notice" hidden><strong>Practice court.</strong> Explore a sample field on this device. These picks never enter a real pool. <a href="./pool-login.html">Join your pool →</a></div>
     <nav id="mainNav" class="main-nav" aria-label="March Madness pages"></nav>
     <p id="message" class="message" role="status" aria-live="polite"></p>
@@ -29,6 +29,6 @@
     </div><section id="marchEventPrizes" hidden></section>
   </main>
   <footer><img src="/links-small-logo.png" alt="Links" width="105"><p>Different games. Same passion. One community.</p><small>It’s more than a game. It’s a connection.</small></footer>
-  <script type="module" src="./march-app.mjs?v=full-bracket1"></script>
+  <script type="module" src="./march-app.mjs?v=current-season1"></script>
 <script src="./game-invites.js?v=20261003"></script><script type="module" src="./pool-daily-promo.mjs?v=1"></script></body>
 </html>
