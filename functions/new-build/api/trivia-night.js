@@ -4,6 +4,7 @@ import {questionSet,approvedQuestions,selectHostQuestions} from '../../lib/host-
 import {withTriviaSession} from '../../lib/trivia-sessions.js';
 import {ensureVenue,venueStatements} from '../../lib/venue-scoreboard.js';
 import {hostAccess} from '../../lib/trivia-host-billing.js';
+import {venueHostAccess} from '../../lib/venue-host-access.js';
 import {FREE_HOST_GAME_TESTING} from '../../lib/testing-access.js';
 import {paypal} from './party-pack.js';
 import {loadFreshGameQuestions,normalizedQuestionText} from '../../lib/trivia-provider.js';
@@ -41,7 +42,7 @@ async function handleRequest({request,env}){
   const hostEmail=async pool=>{await ensureAccounts(db);const owner=await db.prepare('SELECT email FROM links_pool_owners WHERE pool_id=?').bind(pool).first(),contact=await db.prepare("SELECT value FROM pool_settings WHERE pool_id=? AND key='commissioner_email'").bind(pool).first();return emailKey(owner?.email||contact?.value||'')};
   const hostRequired=()=>json({error:'Choose hosted Trivia Night access, or use a complimentary host grant from LINKS Admin. Players join free.',code:'TRIVIA_HOST_REQUIRED'},402);
   let accessChecked=false,hostSubscription;
-  const checkHost=async()=>{if(!accessChecked){const email=admin.email||await hostEmail(admin.pool_id);hostSubscription=email?await hostAccess(env,email,paypal):null;accessChecked=true}return hostSubscription};
+  const checkHost=async()=>{if(!accessChecked){const included=await venueHostAccess(request,db,'trivia-night');const email=admin.email||await hostEmail(admin.pool_id);hostSubscription=included||(email?await hostAccess(env,email,paypal):null);accessChecked=true}return hostSubscription};
   const historyKey=async pool=>{await ensureAccounts(db);const o=await db.prepare('SELECT email FROM links_pool_owners WHERE pool_id=?').bind(pool).first(),c=await db.prepare("SELECT value FROM pool_settings WHERE pool_id=? AND key='commissioner_email'").bind(pool).first();const email=admin?.email||emailKey(o?.email||c?.value||'');return hash(email?'commissioner:'+email:'pool:'+pool)};
   const history=async key=>{const rows=(await db.prepare('SELECT question_id,text_key FROM links_trivia_night_history WHERE host_key=? AND last_used>? ORDER BY last_used DESC LIMIT 1500').bind(key,Date.now()-2592000000).all()).results||[];rows.reverse();return {ids:rows.map(r=>r.question_id),texts:rows.map(r=>r.text_key)}};
   if(['owner-library','import'].includes(action)){

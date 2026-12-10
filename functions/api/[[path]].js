@@ -1,3 +1,4 @@
+import {venuePoolActor,includedVenuePlayers,competitionForPool as venueCompetitionForPool} from '../lib/venue-hubs.js';
 import {nflWeekCutoff} from '../lib/nfl-lock-settings.js';
 import {AVAILABLE_GAMES} from '../lib/game-availability.js';
 import {invitedPlayerAccess} from '../lib/invite-access.js';
@@ -630,9 +631,10 @@ async function poolLookup(DB,input){
 async function auth(req,DB,needRole=null){
   const h=req.headers.get("authorization")||"",token=h.startsWith("Bearer ")?h.slice(7):"";
   if(!token)return null;
-  const s=await DB.prepare("SELECT * FROM pool_sessions WHERE token=?").bind(token).first();
+  let s=await DB.prepare("SELECT * FROM pool_sessions WHERE token=?").bind(token).first();
   if(!s||Date.parse(s.expires_at)<Date.now())return null;
-  if(needRole&&s.role!==needRole)return null;
+  const venue=await venuePoolActor(req,DB,s.pool_id,s);if(venue.venueScoped)s=venue.actor;
+  if(!s||needRole&&s.role!==needRole)return null;
   return s;
 }
 async function makeSession(DB,poolId,player,role){
@@ -962,9 +964,9 @@ async function squareOrderPaid(env,orderId){
   const d=await r.json();
   return d.order?.state==="COMPLETED";
 }
-async function getFee(DB,pid){const r=await DB.prepare("SELECT value FROM pool_settings WHERE pool_id=? AND key='fee'").bind(pid).first();return Number(r?.value||11)}
+async function getFee(DB,pid){if(await venueCompetitionForPool(DB,pid))return 0;const r=await DB.prepare("SELECT value FROM pool_settings WHERE pool_id=? AND key='fee'").bind(pid).first();return Number(r?.value||11)}
 async function getPoolSetting(DB,pid,key,def=""){const r=await DB.prepare("SELECT value FROM pool_settings WHERE pool_id=? AND key=?").bind(pid,key).first();return r?.value==null?def:String(r.value)}
-async function getPotContribution(DB,pid){const fee=await getFee(DB,pid);const raw=await getPoolSetting(DB,pid,"pot_contribution",String(fee));const n=Number(raw);return Number.isFinite(n)&&n>=0?n:fee}
+async function getPotContribution(DB,pid){if(await venueCompetitionForPool(DB,pid))return 0;const fee=await getFee(DB,pid);const raw=await getPoolSetting(DB,pid,"pot_contribution",String(fee));const n=Number(raw);return Number.isFinite(n)&&n>=0?n:fee}
 async function getCommissionerEmail(DB,pid){return (await getPoolSetting(DB,pid,"commissioner_email","")).trim()}
 const VALID_POOL_GAMES=["nfl","college","march","33","squares","survivor","confidence","props","playoff","masters","nascar","fantasy","dynasty"];
 async function game33PlayerLimitCheck(DB,pid,adding=0){
@@ -1467,7 +1469,8 @@ async function standings(DB,pid,sport,w){
   const players=(playerRes.results||[]).map(x=>x.name);
   const results=resultRes.results||[];
   const meta=actual||{};
-  const paidRows=paidRes.results||[];
+  const included=await includedVenuePlayers(DB,pid);
+  const paidRows=[...(paidRes.results||[]),...included.map(player_name=>({player_name,paid:1}))];
   const paid=new Map(paidRows.map(x=>[x.player_name,Number(x.paid)===1]));
   const pot=[...paid.values()].filter(Boolean).length*potContribution;
   const picksByPlayer=new Map();
@@ -1609,7 +1612,7 @@ async function entitlementLaunchAt(DB){const r=await DB.prepare("SELECT value FR
 async function commissionerEntitlement(DB,email){email=commissionerEmail(email);if(!email)return null;if(LINKS_ALL_ACCESS_TEST_EMAILS.has(email)){const cfg=LINKS_PLANS.all_access;return {email,plan:"all_access",status:"ACTIVE",max_pools:cfg.maxPools,max_games_per_pool:cfg.maxGames,game_scope:cfg.scope,ad_free:cfg.adFree,paid_at:null,expires_at:null,updated_at:null,owner_grant:1};}const e=await DB.prepare("SELECT * FROM commissioner_entitlements WHERE email=?").bind(email).first();if(!e||String(e.status).toUpperCase()!=="ACTIVE")return null;if(e.expires_at&&Date.parse(e.expires_at)<=Date.now())return null;return e;}
 async function poolCommissionerEmail(DB,pid){return commissionerEmail(await getPoolSetting(DB,pid,"commissioner_email",""))}
 async function commissionerPools(DB,email){email=commissionerEmail(email);if(!email)return [];return (await DB.prepare("SELECT p.id,p.code,p.created_at FROM pools p JOIN pool_settings s ON s.pool_id=p.id AND s.key='commissioner_email' WHERE lower(trim(s.value))=? ORDER BY p.created_at,p.id").bind(email).all()).results||[];}
-async function poolAccessFor(DB,pid){try{const owner=await DB.prepare("SELECT email FROM links_pool_owners WHERE pool_id=?").bind(pid).first();if(owner){const plan=await accountAllowance(DB,owner.email,{includeFreeAccess:false});return {adFree:plan.plan!=="free",commissionerPlan:plan.plan}}}catch(e){if(!/no such table/i.test(String(e)))throw e}const email=await poolCommissionerEmail(DB,pid),ent=await commissionerEntitlement(DB,email);let adFree=!!Number(ent?.ad_free||0);if(!adFree){const legacy=await DB.prepare("SELECT plan,status FROM pool_service WHERE pool_id=?").bind(pid).first();const st=String(legacy?.status||"").toUpperCase();if(legacy&&String(legacy.plan||"free")!=="free"&&(st==="PAID"||st==="ACTIVE"))adFree=true;}return {adFree,commissionerPlan:ent?.plan||"free"};}
+async function poolAccessFor(DB,pid){if(await venueCompetitionForPool(DB,pid))return {adFree:true,commissionerPlan:"venue",venueIncluded:true};try{const owner=await DB.prepare("SELECT email FROM links_pool_owners WHERE pool_id=?").bind(pid).first();if(owner){const plan=await accountAllowance(DB,owner.email,{includeFreeAccess:false});return {adFree:plan.plan!=="free",commissionerPlan:plan.plan}}}catch(e){if(!/no such table/i.test(String(e)))throw e}const email=await poolCommissionerEmail(DB,pid),ent=await commissionerEntitlement(DB,email);let adFree=!!Number(ent?.ad_free||0);if(!adFree){const legacy=await DB.prepare("SELECT plan,status FROM pool_service WHERE pool_id=?").bind(pid).first();const st=String(legacy?.status||"").toUpperCase();if(legacy&&String(legacy.plan||"free")!=="free"&&(st==="PAID"||st==="ACTIVE"))adFree=true;}return {adFree,commissionerPlan:ent?.plan||"free"};}
 // v451 — every built game is available to choose. Packages control capacity/ad-free service only; they never lock a game type.
 function planAllowsGame(ent,gt){return VALID_POOL_GAMES.includes(String(gt||"").trim().toLowerCase())}
 function paypalBase(env){
@@ -2275,7 +2278,7 @@ export async function onRequest(context){
     }
     if(path==="session"&&method==="GET"){
       const s=await auth(request,DB);if(!s)return json({error:"Session expired."},401);
-      const p=await DB.prepare("SELECT code,name FROM pools WHERE id=?").bind(s.pool_id).first();return json({role:s.role,name:s.player_name,isCommissioner:s.role==="admin",poolCode:p.code,poolName:p.name,gameType:await getPoolGameType(DB,s.pool_id,p.code),games:await getPoolGameTypes(DB,s.pool_id,p.code),access:await poolAccessFor(DB,s.pool_id)});
+      const p=await DB.prepare("SELECT code,name FROM pools WHERE id=?").bind(s.pool_id).first();return json({role:s.role,name:s.player_name,isCommissioner:s.role==="admin",venueIncluded:!!s.venueIncluded,canWrite:s.canWrite!==false,poolCode:p.code,poolName:p.name,gameType:await getPoolGameType(DB,s.pool_id,p.code),games:await getPoolGameTypes(DB,s.pool_id,p.code),access:await poolAccessFor(DB,s.pool_id)});
     }
     if(path==="logout"&&method==="POST"){
       const h=request.headers.get("authorization")||"",t=h.startsWith("Bearer ")?h.slice(7):"";if(t)await DB.prepare("DELETE FROM pool_sessions WHERE token=?").bind(t).run();return json({ok:true});
@@ -3000,6 +3003,7 @@ export async function onRequest(context){
 
 
     if(path==="payment/checkout"&&method==="POST"){
+      if(s.venueIncluded)return json({error:"Venue players join and play free. No player checkout is required."},409);
       if(!sessionCanPlay(s))return json({error:"Player sign-in required."},403);
       const existingPaid=await DB.prepare("SELECT paid FROM pool_payments WHERE pool_id=? AND sport=? AND player_name=? AND week=?").bind(pid,sport,s.player_name,w).first();
       if(Number(existingPaid?.paid||0)===1)return json({paid:true});
@@ -3084,32 +3088,32 @@ export async function onRequest(context){
         batch.push(DB.prepare("SELECT game_index,team FROM pool_picks WHERE pool_id=? AND sport=? AND player_name=? COLLATE NOCASE AND week=?").bind(pid,sport,pickPlayer,w));
         batch.push(DB.prepare("SELECT guess FROM pool_ties WHERE pool_id=? AND sport=? AND player_name=? COLLATE NOCASE AND week=?").bind(pid,sport,pickPlayer,w));
       }
-      if(sessionCanPlay(s)&&s.role!=="admin"&&pickPlayer)batch.push(DB.prepare("SELECT paid FROM pool_payments WHERE pool_id=? AND sport=? AND player_name=? AND week=?").bind(pid,sport,pickPlayer,w));
+      if(!s.venueIncluded&&sessionCanPlay(s)&&s.role!=="admin"&&pickPlayer)batch.push(DB.prepare("SELECT paid FROM pool_payments WHERE pool_id=? AND sport=? AND player_name=? AND week=?").bind(pid,sport,pickPlayer,w));
       const r=await DB.batch(batch);
       const players=(r[0]?.results||[]).map(x=>x.name),locks={};(r[1]?.results||[]).forEach(x=>{if(x.lock_time)locks[x.week]=x.lock_time});
       const settings=Object.fromEntries((r[2]?.results||[]).map(x=>[x.key,x.value]));
       let idx=3,picks={},tie="";
       if(pickPlayer){(r[idx++]?.results||[]).forEach(x=>picks[x.game_index]=x.team);tie=r[idx++]?.results?.[0]?.guess??"";}
-      let isPaid=s.role==="admin";
-      if(sessionCanPlay(s)&&s.role!=="admin"&&pickPlayer)isPaid=Number(r[idx++]?.results?.[0]?.paid||0)===1;
+      let isPaid=s.venueIncluded===true||s.role==="admin";
+      if(!s.venueIncluded&&sessionCanPlay(s)&&s.role!=="admin"&&pickPlayer)isPaid=Number(r[idx++]?.results?.[0]?.paid||0)===1;
       const paymentSettings={paypal:settings.paypal||"",venmo:settings.venmo||"",cashapp:settings.cashapp||"",note:settings.payment_note||""};
       return json({
-        boot:{players,fee:Number(settings.fee||0),locks,records:sync.records,liveGames:sync.liveGames,sourceKickoff:sync.sourceKickoff,source:sync.source,sport,paid:isPaid,displayTimezone:settings.display_timezone||"auto",paymentSettings,squareReady:squareConfigured(env),oddsReady:oddsConfigured(env)},
+        boot:{players,fee:s.venueIncluded?0:Number(settings.fee||0),venueIncluded:!!s.venueIncluded,canWrite:s.canWrite!==false,locks,records:sync.records,liveGames:sync.liveGames,sourceKickoff:sync.sourceKickoff,source:sync.source,sport,paid:isPaid,displayTimezone:settings.display_timezone||"auto",paymentSettings,squareReady:squareConfigured(env),oddsReady:oddsConfigured(env)},
         me:{picks,tie,player:pickPlayer||""}
       });
     }
     if(path==="bootstrap"&&method==="GET"){
       const sync=await fastBootstrapWeek(DB,pid,sport,w),players=(await DB.prepare("SELECT name FROM pool_players WHERE pool_id=? ORDER BY rowid").bind(pid).all()).results.map(x=>x.name),fee=await getFee(DB,pid);
       const lr=(await DB.prepare("SELECT week,lock_time FROM pool_week_meta WHERE pool_id=? AND sport=?").bind(pid,sport).all()).results||[],locks={};lr.forEach(x=>{if(x.lock_time)locks[x.week]=x.lock_time});
-      let isPaid=s.role==="admin";
-      if(sessionCanPlay(s)&&s.role!=="admin"){
+      let isPaid=s.venueIncluded===true||s.role==="admin";
+      if(!s.venueIncluded&&sessionCanPlay(s)&&s.role!=="admin"){
         const pr=await DB.prepare("SELECT paid FROM pool_payments WHERE pool_id=? AND sport=? AND player_name=? AND week=?").bind(pid,sport,s.player_name,w).first();
         isPaid=Number(pr?.paid||0)===1;
       }
       // Do not block the main Picks page on per-game ESPN odds/predictor calls.
       // Market data is loaded separately by /api/market after the page is already usable.
       const liveGames=sync.liveGames;
-      return json({players,fee,locks,records:sync.records,liveGames,sourceKickoff:sync.sourceKickoff,source:sync.source,sport,paid:isPaid,displayTimezone:await getPoolDisplayTimezone(DB,pid),paymentSettings:await getPaymentSettings(DB,pid),squareReady:squareConfigured(env),oddsReady:oddsConfigured(env)});
+      return json({players,fee:s.venueIncluded?0:fee,venueIncluded:!!s.venueIncluded,canWrite:s.canWrite!==false,locks,records:sync.records,liveGames,sourceKickoff:sync.sourceKickoff,source:sync.source,sport,paid:isPaid,displayTimezone:await getPoolDisplayTimezone(DB,pid),paymentSettings:await getPaymentSettings(DB,pid),squareReady:squareConfigured(env),oddsReady:oddsConfigured(env)});
     }
     if(path==="market"&&method==="GET"){
       const sync=await syncWeek(DB,pid,sport,w);
@@ -3143,7 +3147,7 @@ export async function onRequest(context){
     if(path==="picks"&&method==="POST"){
       if(sport==='nfl'){const cutoff=await nflWeekCutoff(DB,pid,w);if(cutoff!==null&&Date.now()>=cutoff)return json({error:'The commissioner deadline has passed. All picks are locked.'},403);}
       if(!sessionCanPlay(s))return json({error:"Player sign-in required."},403);
-      if(sport==="nfl"||s.role!=="admin"){
+      if(!s.venueIncluded&&(sport==="nfl"||s.role!=="admin")){
         const paidRow=await DB.prepare("SELECT paid FROM pool_payments WHERE pool_id=? AND sport=? AND player_name=? AND week=?").bind(pid,sport,s.player_name,w).first();
         if(Number(paidRow?.paid||0)!==1)return json({error:"Player access is PENDING. Your commissioner must mark you ACTIVE before you can save picks."},402);
       }

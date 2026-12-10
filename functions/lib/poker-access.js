@@ -1,9 +1,11 @@
 import {FREE_GAME_TESTING,FREE_HOST_GAME_TESTING} from './testing-access.js';
 import {requirePartyPass,partySession} from './party-access.js';
 import {hostAccess,hostBillingEnabled} from './trivia-host-billing.js';
+import {venueHostAccess} from './venue-host-access.js';
 // Creation only: invited guests, active rooms and practice are never paywalled.
 export async function pokerCreateAccess(request,env,mode,paypal){
  if(mode==='practice')return null;
+ if(await venueHostAccess(request,env.DB,'poker-night'))return null;
  if(mode!=='tournament')return requirePartyPass(request,env);
  // Preserve the testing rollout until hosted checkout has been enabled.
  if(FREE_GAME_TESTING&&!hostBillingEnabled(env))return null;

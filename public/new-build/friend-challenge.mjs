@@ -1,3 +1,4 @@
+import {venueRequestHeaders} from './venue-game-context.mjs';
 import {renderSoloResult} from './solo-trivia.mjs';
 import {mountInviteShare} from './invite-share.mjs';
 import {rememberPartySeat} from './party-score-link.mjs';
@@ -7,7 +8,7 @@ const sounds=mountTriviaSound({button:document.getElementById('soundToggle'),lob
 const $=id=>document.getElementById(id),themes={football:'Sports',music:'Music',movies:'Movies & TV',history:'History',science:'Science',general:'Mixed Bag'};
 let code=new URL(location.href).searchParams.get('room')||'',state=null,busy=false,offset=0,signature='',generation=0;
 const token=()=>localStorage.getItem('links-friend-seat-'+code)||'';
-async function api(body){const r=await fetch('./api/friend-challenge'+(body?'':'?code='+encodeURIComponent(code)),{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-challenge-token':token()},cache:'no-store',signal:AbortSignal.timeout(14000),...(body?{body:JSON.stringify({code,...body})}:{})});const j=await r.json();if(!r.ok){const e=Error(j.error||'Unable to connect.');e.status=r.status;throw e}return j}
+async function api(body){const r=await fetch('./api/friend-challenge'+(body?'':'?code='+encodeURIComponent(code)),{method:body?'POST':'GET',headers:{...venueRequestHeaders('friend-challenge'),'Content-Type':'application/json','x-challenge-token':token()},cache:'no-store',signal:AbortSignal.timeout(14000),...(body?{body:JSON.stringify({code,...body})}:{})});const j=await r.json();if(!r.ok){const e=Error(j.error||'Unable to connect.');e.status=r.status;throw e}return j}
 function adopt(j){rememberPartySeat('friend-challenge',j.code,j.token||localStorage.getItem('links-friend-seat-'+j.code));state=j;code=j.code;offset=j.serverNow-Date.now();if(j.token)localStorage.setItem('links-friend-seat-'+code,j.token);const u=new URL(location.href);u.searchParams.set('room',code);history.replaceState(null,'',u);$('entry').hidden=true;$('room').hidden=false;const next=JSON.stringify({...j,serverNow:0,token:undefined});if(signature!==next){signature=next;render()}tick()}
 async function act(action,extra={}){if(busy)return;busy=true;++generation;$('message').textContent=action==='create'?'Getting your questions ready…':'';tick();document.querySelectorAll('form button').forEach(b=>b.disabled=true);try{adopt(await api({action,game:state?.game,index:state?.index,...extra}));$('message').textContent=''}catch(e){$('message').textContent=e.message;$('message').scrollIntoView({block:'nearest'})}finally{busy=false;document.querySelectorAll('form button').forEach(b=>b.disabled=false);tick()}}
 function link(){const u=new URL('./friend-challenge.html',location.href);u.searchParams.set('room',code);return u.href}

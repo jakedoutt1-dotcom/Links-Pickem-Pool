@@ -1,3 +1,4 @@
+import {venueRequestHeaders} from './venue-game-context.mjs';
 import {presetAvatar,presetStyle} from './poker-avatars.mjs';
 import {createPokerProfile} from './poker-profile.mjs?v=sticky-actions6';
 import {createTableChat} from './poker-chat.mjs?v=newest-first1';
@@ -108,7 +109,7 @@ $('confirmYes').onclick = () => finishConfirm(true); $('confirmNo').onclick = ()
 $('confirmDialog').addEventListener('cancel', event => { event.preventDefault(); finishConfirm(false); });
 
 async function api(body, retried = false) {
-  const headers = {'Content-Type':'application/json'}, params = new URLSearchParams({code});
+  const headers = {'Content-Type':'application/json',...venueRequestHeaders('poker-night')}, params = new URLSearchParams({code});
   if (!isTv && readStorage('links-account-token')) headers['x-links-account'] = readStorage('links-account-token');
   if (isTv) { params.set('tv','1'); if (selectedTvTable) params.set('table',selectedTvTable); headers['x-poker-display'] = displayKey; }
   else { if (session.playerToken) headers['x-poker-token'] = session.playerToken; if (session.hostToken) headers['x-poker-host'] = session.hostToken; }

@@ -1,4 +1,4 @@
-import {commissionerSession} from '../../lib/commissioner-auth.js';
+import {venueGameAdminSession as commissionerSession} from '../../lib/venue-game-admin.js';
 const json=(d,s=200)=>Response.json(d,{status:s,headers:{"Cache-Control":"no-store"}});
 async function resolvePool(db,value){const raw=String(value||'').trim();if(!raw)return null;if(/^\d+$/.test(raw)){const p=await db.prepare('SELECT id,code,name FROM pools WHERE id=? LIMIT 1').bind(Number(raw)).first();if(p)return p}return await db.prepare('SELECT id,code,name FROM pools WHERE upper(code)=upper(?) OR lower(trim(name))=lower(trim(?)) LIMIT 1').bind(raw,raw).first()}
 async function enabled(db,poolId,game){const type=/college/i.test(game)?'college':/nfl/i.test(game)?'nfl':({'golf':'masters','game 33':'33','march madness':'march'}[String(game||'').toLowerCase()]||String(game||'').toLowerCase());try{return !!(await db.prepare('SELECT 1 AS ok FROM pool_active_games WHERE pool_id=? AND game_type=? AND active=1 LIMIT 1').bind(poolId,type).first())}catch{return true}}

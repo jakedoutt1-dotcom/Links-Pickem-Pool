@@ -1,6 +1,8 @@
+import {includedVenuePlayers,venueWriteGuardSQL} from './venue-hubs.js';
 import {loadOfficialField} from './cfp-auto-field.js';
 import {validateBracket,bracketClosed,bracketStandings} from '../../public/new-build/cfp-bracket-core.mjs';
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
+export function cfpSaveAccess(actor,pool,season,player){return actor?.venueIncluded===true?{sql:venueWriteGuardSQL,args:[pool,player,String(actor.venueAccountId||'')]}:{sql:'EXISTS(SELECT 1 FROM links_cfp_access WHERE pool_id=? AND season=? AND player=? AND unlocked=1)',args:[pool,season,player]}}
 export async function bracketState({db,pool,season,member,actor,games,b,post,available,hosted=false}){
  await db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS links_cfp_bracket_config(pool_id INTEGER,season INTEGER,teams TEXT NOT NULL,deadline TEXT NOT NULL,locked INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(pool_id,season))'),
@@ -23,11 +25,13 @@ export async function bracketState({db,pool,season,member,actor,games,b,post,ava
   if(!config||closed)throw fail('The entire bracket is locked, or the official field has not been published.',409);
   if(typeof b.submit!=='boolean'||!Number.isInteger(b.version)||!Number.isInteger(b.revision))throw fail('Refresh your bracket before saving.',409);
   let picks;try{picks=validateBracket(b.picks,config.teams,b.guess,b.submit,b.winningGuess??null)}catch(error){throw fail(error.message)}
-  const r=await db.prepare("INSERT INTO links_cfp_brackets(pool_id,season,player,picks,guess,winning_guess,submitted,version,saved_at) SELECT ?,?,?,?,?,?,?,1,? WHERE EXISTS(SELECT 1 FROM links_cfp_access WHERE pool_id=? AND season=? AND player=? AND unlocked=1) AND EXISTS(SELECT 1 FROM links_cfp_bracket_config WHERE pool_id=? AND season=? AND revision=? AND locked=0 AND julianday(deadline)>julianday('now')) AND NOT EXISTS(SELECT 1 FROM links_cfp_games WHERE season=? AND locked=1) AND (?=0 OR EXISTS(SELECT 1 FROM links_cfp_brackets WHERE pool_id=? AND season=? AND player=? AND version=?)) ON CONFLICT(pool_id,season,player) DO UPDATE SET picks=excluded.picks,guess=excluded.guess,winning_guess=excluded.winning_guess,submitted=excluded.submitted,version=links_cfp_brackets.version+1,saved_at=excluded.saved_at WHERE links_cfp_brackets.version=?").bind(pool,season,member.name,JSON.stringify(picks),b.guess,b.winningGuess??null,b.submit?1:0,new Date().toISOString(),pool,season,member.name,pool,season,b.revision,season,b.version,pool,season,member.name,b.version,b.version).run();
+  const access=cfpSaveAccess(actor,pool,season,member.name);
+  const r=await db.prepare("INSERT INTO links_cfp_brackets(pool_id,season,player,picks,guess,winning_guess,submitted,version,saved_at) SELECT ?,?,?,?,?,?,?,1,? WHERE "+access.sql+" AND EXISTS(SELECT 1 FROM links_cfp_bracket_config WHERE pool_id=? AND season=? AND revision=? AND locked=0 AND julianday(deadline)>julianday('now')) AND NOT EXISTS(SELECT 1 FROM links_cfp_games WHERE season=? AND locked=1) AND (?=0 OR EXISTS(SELECT 1 FROM links_cfp_brackets WHERE pool_id=? AND season=? AND player=? AND version=?)) ON CONFLICT(pool_id,season,player) DO UPDATE SET picks=excluded.picks,guess=excluded.guess,winning_guess=excluded.winning_guess,submitted=excluded.submitted,version=links_cfp_brackets.version+1,saved_at=excluded.saved_at WHERE links_cfp_brackets.version=?").bind(pool,season,member.name,JSON.stringify(picks),b.guess,b.winningGuess??null,b.submit?1:0,new Date().toISOString(),...access.args,pool,season,b.revision,season,b.version,pool,season,member.name,b.version,b.version).run();
   if(!r.meta?.changes)throw fail('The bracket locked or changed in another tab. Refresh before saving.',409);return {ok:true};
  }
- const entries=((await db.prepare('SELECT * FROM links_cfp_brackets WHERE pool_id=? AND season=?').bind(pool,season).all()).results||[]).map(e=>({...e,picks:JSON.parse(e.picks)}));
- const roster=((await db.prepare('SELECT p.name FROM pool_players p WHERE pool_id=? AND (?=0 OR EXISTS(SELECT 1 FROM links_hosted_cfp_members m WHERE m.pool_id=p.pool_id AND m.player=p.name)) ORDER BY p.name').bind(pool,hosted?1:0).all()).results||[]).map(r=>r.name);
+ const included=actor.venueIncluded===true?new Set(await includedVenuePlayers(db,pool)):null;
+ const entries=((await db.prepare('SELECT * FROM links_cfp_brackets WHERE pool_id=? AND season=?').bind(pool,season).all()).results||[]).filter(e=>!included||included.has(e.player)).map(e=>({...e,picks:JSON.parse(e.picks)}));
+ const roster=((await db.prepare('SELECT p.name FROM pool_players p WHERE pool_id=? AND (?=0 OR EXISTS(SELECT 1 FROM links_hosted_cfp_members m WHERE m.pool_id=p.pool_id AND m.player=p.name)) ORDER BY p.name').bind(pool,hosted?1:0).all()).results||[]).map(r=>r.name).filter(name=>!included||included.has(name));
  const standings=bracketStandings(roster,entries,config?.teams||[],games,closed);
  return {config,locked:closed,setupLocked:entries.length>0||!!config?.locked,entry:entries.find(e=>e.player===member.name)||null,shared:closed?entries.filter(e=>e.submitted):[],standings};
 }

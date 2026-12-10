@@ -1,3 +1,4 @@
+import {venuePoolActor} from './venue-hubs.js';
 import {FREE_GAME_TESTING} from './testing-access.js';
 import {allowance,ensureAccounts,emailKey,retainedFreeSlot} from './commissioner-account.js';
 // Archived slots remain readable for history but cannot accept game mutations.
@@ -16,6 +17,7 @@ export async function slotWriteGuard(request,env){
  const legacy=path.startsWith('/api/'),sessionScoped=legacy||/\/nfl-|\/college$/.test(path);
  const raw=sessionScoped?(s?.pool_id||b.pool||b.poolId):(b.pool||b.poolId||s?.pool_id);if(!raw)return null;
  const pool=await env.DB.prepare('SELECT id FROM pools WHERE CAST(id AS TEXT)=? OR upper(code)=upper(?)').bind(String(raw),String(raw)).first();if(!pool)return null;
+ const venue=await venuePoolActor(request,env.DB,pool.id,s);if(venue.venueScoped)return venue.actor&&venue.canWrite?null:Response.json({error:venue.error||'Open this competition through its venue hub.'},{status:403,headers:{'Cache-Control':'no-store'}});
  const value=String(b.game||b.sport||new URL(request.url).searchParams.get('sport')||'').toLowerCase();
  const aliases={'nfl pick’em':'nfl','nfl pick\'em':'nfl','college pick’em':'college','college pick\'em':'college','game 33':'33','march madness':'march',golf:'masters'};
  let game=aliases[value]||value;if(!game){if(/college/.test(path))game='college';else if(/nfl|\/picks$|\/pick-page|\/admin\/(results|correction|lock|finalize|unfinalize)/.test(path))game='nfl';else game=['survivor','confidence','dynasty','fantasy','squares','props','playoff','nascar','masters','march','33'].find(g=>path.includes('/'+g))||''}

@@ -1,0 +1,36 @@
+// Venue shortcuts are independent of personal pool membership and never sign a player out.
+export function mountLockerVenues(){
+ const root=document.getElementById('lockerVenuesPanel');if(!root||root.dataset.ready)return;root.dataset.ready='1';
+ const $=id=>document.getElementById(id),list=$('lockerVenueList'),status=$('lockerVenueStatus'),retry=$('lockerVenueRetry'),pools=$('lockerPoolsPanel'),tabs=[...document.querySelectorAll('[data-locker-tab]')];
+ let sequence=0,controller=null,loading=false,loaded=false;const pending=new Set();
+ const element=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el};
+ function choose(name,focus=false){const venues=name==='venues';pools.hidden=venues;root.hidden=!venues;for(const tab of tabs){const active=tab.dataset.lockerTab===name;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;if(active&&focus)tab.focus()}const url=new URL(location.href);url.hash=venues?'venues':'pools';history.replaceState(history.state,'',url);window.dispatchEvent(new CustomEvent('links:locker-section',{detail:name}))}
+ for(const tab of tabs){tab.onclick=()=>choose(tab.dataset.lockerTab);tab.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const index=event.key==='Home'?0:event.key==='End'?tabs.length-1:(tabs.indexOf(tab)+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;choose(tabs[index].dataset.lockerTab,true)}}
+ if(location.hash==='#venues')choose('venues');
+ const destination=(file,venue)=>'./'+file+'?'+new URLSearchParams({venue:String(venue.slug||venue.id)});
+ function imageURL(value,fallback){try{const url=new URL(value||fallback,location.href);return url.protocol==='https:'||url.origin===location.origin?url.href:new URL(fallback,location.href).href}catch{return new URL(fallback,location.href).href}}
+ async function request(body,signal){const response=await fetch('./api/venue-hubs'+(body?'':'?mine=1'),{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:signal||AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});if(response.status===401&&!body)return {signedIn:false,managed:[],followed:[]};let json;try{json=await response.json()}catch{throw Error('Venue service returned an incomplete response. Try loading it again.')}if(!response.ok)throw Error(json.error||'Your venues could not load. Try again.');return json}
+ function render(data){
+  list.replaceChildren();retry.hidden=true;status.textContent='';const managed=Array.isArray(data.managed)?data.managed:[],followed=Array.isArray(data.followed)?data.followed:[],joined=data.signedIn&&Array.isArray(data.joined)?data.joined:[],rows=new Map();window.LINKS_LOCKER_VENUE_SCOPE=joined;window.dispatchEvent(new CustomEvent('links:locker-venue-scope',{detail:joined}));
+  for(const venue of joined)if(venue?.id)rows.set(String(venue.id),{...venue,joined:true});for(const venue of followed)if(venue?.id)rows.set(String(venue.id),{...rows.get(String(venue.id)),...venue,following:true});for(const venue of managed)if(venue?.id)rows.set(String(venue.id),{...rows.get(String(venue.id)),...venue,managed:true});
+  if(!data.signedIn){status.textContent='Use your LINKS account to keep venue shortcuts here. Your existing pool login still works.';const card=element('article',undefined,'locker-venue-empty'),link=element('a','Sign in to follow venues','locker-venue-action');link.href='./links-login.html?next=venues';card.append(element('h3','Your venues, in one place.'),element('p','Browse venues, then follow the ones you enjoy. Following a venue and entering a game are separate choices.'),link);list.append(card);return}
+  if(!rows.size){const card=element('article',undefined,'locker-venue-empty'),link=element('a','Find your first venue →','locker-venue-action');link.href='./venues.html';card.append(element('h3','Find your next game night.'),element('p','Follow a venue to keep it here. Choose its competitions when you are ready to enter.'),link);list.append(card);return}
+  status.textContent=rows.size+' venue'+(rows.size===1?'':'s')+' in your Locker Room';
+  for(const venue of rows.values()){
+   const card=element('article',undefined,'locker-venue-card');card.dataset.venueId=String(venue.id);const art=element('a',undefined,'locker-venue-art');art.href=destination('venue-hub.html',venue);const cover=element('img');cover.src=imageURL(venue.cover,'./assets/venue-lounge-hero-v1.webp');cover.alt='';cover.loading='lazy';art.append(cover);
+   const copy=element('div',undefined,'locker-venue-copy'),heading=element('div',undefined,'locker-venue-name'),logo=element('img');logo.src=imageURL(venue.logo,'/links-small-logo.png');logo.alt='';logo.loading='lazy';heading.append(logo,element('h3',venue.name||'Your venue'));copy.append(heading);
+   if(venue.city||venue.address)copy.append(element('p',venue.city||venue.address,'locker-venue-location'));
+   const badge=venue.managed?(venue.role==='owner'?'Venue owner':'Venue staff'):venue.joined?'Playing here':'Following';copy.append(element('span',badge,'locker-venue-badge'));
+   if(venue.managed&&(!venue.published||venue.subscription?.active===false))copy.append(element('p',venue.published?'Service activation pending':'Draft hub · finish setup to list your venue','locker-venue-note'));
+   const actions=element('div',undefined,'locker-venue-actions'),open=element('a','Open venue →','locker-venue-action');open.href=destination('venue-hub.html',venue);actions.append(open);
+   if(venue.managed){const manage=element('a','Manage games & prizes','locker-venue-action secondary');manage.href='./venue-admin.html?'+new URLSearchParams({venue:String(venue.id)});actions.append(manage)}else if(venue.following){const remove=element('button','Unfollow','locker-venue-remove');remove.type='button';remove.onclick=async()=>{if(pending.has(String(venue.id)))return;pending.add(String(venue.id));remove.disabled=true;status.textContent='Updating your venue shortcuts…';try{await request({action:'unfollow',venue:venue.id});await load()}catch(error){status.textContent=error.message;remove.disabled=false}finally{pending.delete(String(venue.id))}};actions.append(remove)}
+   copy.append(actions);card.append(art,copy);list.append(card);
+  }
+ }
+ async function load(){
+  const id=++sequence;controller?.abort();controller=new AbortController();const activeController=controller;loading=true;loaded=true;retry.hidden=true;list.replaceChildren();status.textContent='Loading your venues…';const timer=setTimeout(()=>activeController.abort(),15000);
+  try{const data=await request(null,activeController.signal);if(id===sequence)render(data)}catch(error){if(id!==sequence)return;list.replaceChildren();status.textContent=error.name==='AbortError'?'Your venues took too long to load. Your pools are still available.':error.message;retry.hidden=false}finally{clearTimeout(timer);if(id===sequence)loading=false}
+ }
+ retry.onclick=()=>load();window.addEventListener('links:pools-ready',()=>{if(!loading)void load()});window.addEventListener('pageshow',event=>{if(event.persisted)void load()});window.addEventListener('pagehide',()=>{sequence++;controller?.abort()},{once:true});void load();
+}
+if(typeof document!=='undefined')mountLockerVenues();

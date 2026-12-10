@@ -26,7 +26,7 @@ export async function apCandidates(games,week,context){
  return games.map(g=>({...g,awayRank:ranks.get(g.awayId)||ranks.get(g.away)||null,homeRank:ranks.get(g.homeId)||ranks.get(g.home)||null})).filter(g=>g.awayRank||g.homeRank);
 }
 export async function poolFor(db,raw){raw=String(raw||'').trim();if(/^\d+$/.test(raw)){const p=await db.prepare('SELECT id,code,name FROM pools WHERE id=?').bind(Number(raw)).first();if(p)return p}return db.prepare('SELECT id,code,name FROM pools WHERE upper(code)=upper(?)').bind(raw).first()}
-export async function sessionFor(request,db,pool){const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');if(!token)return null;const s=await db.prepare('SELECT * FROM pool_sessions WHERE token=?').bind(token).first();return s&&String(s.pool_id)===String(pool)&&Date.parse(s.expires_at)>Date.now()?s:null}
+export async function sessionFor(request,db,pool){const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');if(!token)return null;const s=await db.prepare('SELECT * FROM pool_sessions WHERE token=?').bind(token).first();if(!s||String(s.pool_id)!==String(pool)||!Number.isFinite(Date.parse(s.expires_at))||Date.parse(s.expires_at)<=Date.now())return null;const {venuePoolActor}=await import('./venue-hubs.js');const venue=await venuePoolActor(request,db,pool,s);return venue.venueScoped?venue.actor:s}
 export async function storedSlate(db,pool,week,live){
  const row=await db.prepare('SELECT value FROM pool_settings WHERE pool_id=? AND key=?').bind(pool,settingKey(week)).first();let data=null;try{data=JSON.parse(row?.value||'null')}catch{throw Error('The saved college slate could not be read. Contact your commissioner.')}
  const settings=data?.settings||data;

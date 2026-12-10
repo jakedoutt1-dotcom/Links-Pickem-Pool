@@ -1,3 +1,4 @@
+import {venueRequestHeaders} from './venue-game-context.mjs';
 import {mountHostQuestions} from './host-question-sets.mjs';
 import {updateVenueRoom} from './venue-link.mjs?v=venue-recovery2';
 import {mountInviteShare} from './invite-share.mjs';
@@ -27,7 +28,7 @@ let accountKnown=false;
 const hasHostSession=()=>!!(accountKnown||token()||localStorage.getItem('links-account-token'));
 $('hostAccountChoices').hidden=hasHostSession();$('hostAccountHelp').hidden=hasHostSession();$('hostOpen').hidden=!hasHostSession();
 async function api(body,query=''){
- const r=await fetch('./api/trivia-night'+query,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token(),'x-links-account':localStorage.getItem('links-account-token')||'','x-trivia-token':seat(),'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000),...(body?{body:JSON.stringify(body)}:{})});
+ const r=await fetch('./api/trivia-night'+query,{method:body?'POST':'GET',headers:{...venueRequestHeaders('trivia-night'),Authorization:'Bearer '+token(),'x-links-account':localStorage.getItem('links-account-token')||'','x-trivia-token':seat(),'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000),...(body?{body:JSON.stringify(body)}:{})});
  const j=await r.json();if(!r.ok){if(r.status===402&&j.code==='TRIVIA_HOST_REQUIRED'){if(roomCode)sessionStorage.setItem('links-trivia-host-return',roomCode);location.assign('./trivia-host-pass.html')}const e=Error(j.error||'Unable to reach trivia.');e.status=r.status;throw e}return j;
 }
 function adopt(j){
@@ -125,7 +126,7 @@ async function closeRoom(code){
 const closeRoomButton=document.createElement('button');closeRoomButton.type='button';closeRoomButton.textContent='Close room';closeRoomButton.onclick=()=>closeRoom(roomCode);$('hostControls').append(closeRoomButton);
 
 async function hostPoolRequest(body){
- const r=await fetch('./api/pool-switcher',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token(),'x-links-account':localStorage.getItem('links-account-token')||'','Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000),...(body?{body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Your connected pools could not be loaded.');return j;
+ const r=await fetch('./api/pool-switcher',{method:body?'POST':'GET',headers:{...venueRequestHeaders('trivia-night'),Authorization:'Bearer '+token(),'x-links-account':localStorage.getItem('links-account-token')||'','Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000),...(body?{body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Your connected pools could not be loaded.');return j;
 }
 async function offerHostPools(){
  const j=await hostPoolRequest(),pools=(j.pools||[]).filter(p=>p.role==='admin');

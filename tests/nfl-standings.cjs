@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 (async()=>{
  const {onRequestGet}=await import('../functions/new-build/api/standings-v649.js');
  let eligible=['Alice','Bob'],count=16,events=[],manual=[],seenUrl;
- const db={prepare(sql){assert.ok(sql.startsWith('SELECT'),'Read-only queries only');return{bind(){return this},async first(){return{id:1,name:'Test'}},async all(){
+ const db={prepare(sql){assert.ok(sql.startsWith('SELECT'),'Read-only queries only');return{bind(){return this},async first(){return sql.includes('links_venue_competitions')?null:{id:1,name:'Test'}},async all(){
   if(sql.includes('pool_payments'))return{results:eligible.map(player_name=>({player_name}))};
   if(sql.includes('pool_players'))return{results:[{name:'Alice'},{name:'Bob'}]};
   if(sql.includes('pool_picks'))return{results:['Alice','Bob'].flatMap(player_name=>Array.from({length:count},(_,i)=>({player_name,game_index:i+1,team:'A'+i})))};

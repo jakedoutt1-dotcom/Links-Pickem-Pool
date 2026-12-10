@@ -1,6 +1,7 @@
 import {FREE_GAME_TESTING} from './testing-access.js';
 import {accountSession} from './commissioner-account.js';
 import {complimentaryAccess} from './party-grants.js';
+import {venueHostAccess} from './venue-host-access.js';
 export const PARTY_PLANS={day:{label:'24-Hour Game Pass',amount:99,hours:24},annual:{label:'Annual Party Pack',amount:3999,hours:365*24},host_day:{label:'24-Hour Hosted Event Pass',amount:499,hours:24}};
 export const PARTY_GAMES=['poker-night','trivia-rally','million-point','dead-air','say-what','last-alibi','captain-clash','friend-challenge'];
 export const partyEnabled=env=>env.PARTY_PACK_ENABLED==='true';
@@ -17,6 +18,7 @@ export async function partyAccess(db,email){await ensureParty(db);const paid=awa
 // Protect creation, not guest joins or play in an existing room. Room expiry still applies.
 export async function requirePartyPass(request,env){
  if(FREE_GAME_TESTING)return null;
+ if(await venueHostAccess(request,env.DB))return null;
  // Checkout configuration must never grant free room creation.
  const session=await partySession(request,env.DB);
  if(session&&await partyAccess(env.DB,session.email))return null;

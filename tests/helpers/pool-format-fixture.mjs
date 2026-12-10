@@ -1,3 +1,4 @@
+import {competitionForPool as venueCompetitionForPool} from '../../functions/lib/venue-hubs.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -13,7 +14,7 @@ class D1{
 }
 export function fixture(){
  const db=new D1(),slate=[{id:'one',eventId:'one',gameIndex:0,away:'BUF',home:'MIA',awayName:'Bills',homeName:'Dolphins',kickoff:'2090-10-01T00:00:00Z',completed:false,winner:'',awayScore:0,homeScore:0}];
- const runtime={Response,Request,URL,console,crypto,Date,Uint32Array,TextEncoder,fetch,slate,summary:null,session:null};
+ const runtime={Response,Request,URL,console,crypto,Date,Uint32Array,TextEncoder,fetch,venueCompetitionForPool,slate,summary:null,session:null};
  vm.createContext(runtime);vm.runInContext(source+';ensureV2=async()=>{};auth=async()=>session;fetchNFLWeek=async()=>slate;getJSON=async()=>summary;globalThis.handler=onRequest;',runtime);
  async function call(game,action='state',body=null,token='alice',week=19,query={}){
   runtime.session=db.raw.prepare('SELECT * FROM pool_sessions WHERE token=?').get(token)||null;

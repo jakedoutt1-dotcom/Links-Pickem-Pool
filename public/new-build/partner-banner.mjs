@@ -1,6 +1,8 @@
+import {venueGameContext} from './venue-game-context.mjs';
 import {nearby} from './partner-match.mjs';
 let started=false;
-export function mountPartners(panel,{host,controlsHost,brandingOnly=false,autoLocate=true,onPartner=()=>{}}={}){if(started)return;started=true;
+export function mountPartners(panel,options={}){if(new URLSearchParams(location.search).has('competition'))return;void venueGameContext().then(context=>{if(!context)mountPersonalPartners(panel,options)})}
+function mountPersonalPartners(panel,{host,controlsHost,brandingOnly=false,autoLocate=true,onPartner=()=>{}}={}){if(started)return;started=true;
  const box=document.createElement('section');box.id='linksPartnerBanner';box.setAttribute('aria-label','LINKS partners');box.style.cssText='box-sizing:border-box;grid-column:1/-1;width:100%;min-width:0;padding:16px;border:1px solid #304b5d;border-radius:16px;background:#0b1b27;color:#fff;margin:0 0 16px';if(host)host.append(box);else panel.after(box);
  let generation=0,enabled=false,dismissed=false,controlRow=null,matched=false,checking=false,nearbyCandidates=[];
  const mobile=matchMedia('(max-width:900px)');

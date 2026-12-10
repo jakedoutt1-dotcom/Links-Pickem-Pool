@@ -1,3 +1,4 @@
+import {sessionFor} from './college.js';
 import {footballEntries} from './football.js';
 // Other game entries have their own storage. They must never fall through to NFL picks.
 const TYPES={'Survivor':'survivor','Confidence':'confidence','Game 33':'33','March Madness':'march','Golf':'masters','NASCAR':'nascar','Custom':'custom'};
@@ -8,7 +9,7 @@ export async function officeEntries({request,env}){
  const db=env.DB;if(!db)return json({error:'Pool service unavailable.'},503);
  try{
  const q=new URL(request.url).searchParams,b=request.method==='POST'?await request.json():Object.fromEntries(q),game=TYPES[b.game];if(!game)return json({error:'Unsupported game.'},400);
- const token=(request.headers.get('authorization')||'').replace(/^Bearer /,''),s=await db.prepare('SELECT * FROM pool_sessions WHERE token=? AND expires_at>?').bind(token,new Date().toISOString()).first();
+ const s=await sessionFor(request,db,b.pool);
  if(!s||String(s.pool_id)!==String(b.pool)||!s.player_name)return json({error:'Sign in to this pool to view or save your picks.'},401);
  if(b.player&&String(b.player).toLowerCase()!==String(s.player_name).toLowerCase())return json({error:'You can only access your own picks.'},403);
  await db.prepare('CREATE TABLE IF NOT EXISTS links_game_entries(pool_id INTEGER NOT NULL,game TEXT NOT NULL,period TEXT NOT NULL,player_name TEXT NOT NULL,event_id TEXT NOT NULL,selection TEXT NOT NULL,points INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,PRIMARY KEY(pool_id,game,period,player_name,event_id))').run();

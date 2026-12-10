@@ -11,7 +11,7 @@ let pool=q.get('pool')||selected.id;const token=()=>localStorage.getItem('links-
 $('cfpContenders').closest('main').querySelector('.workspace').after($('cfpContenders'));
 if(demo||(pool&&!hostedMode))$('hostedEvent').hidden=true;
 if(demo){const back=$('cfpBack'),nav=playoffNavigation(q,{season});back.href=nav.returnHref;back.textContent=nav.returnLabel;}
-$('rules').innerHTML='<p>Pick all 11 winners, including the champion. Correct picks earn 10 / 20 / 40 / 80 points by round, up to 280.</p><p>Save draft keeps unfinished picks. Lock in my picks enters a complete bracket. You can edit and save again until the first playoff kickoff. Your admin must unlock saving first.</p><h3>Tiebreakers</h3><ol><li>Closest championship total points.</li><li>Closest winning-team score.</li><li>Most correct game picks.</li></ol><p>Include overtime. Equally close guesses tie. Still equal after all three? Players share rank. Brackets stay private until kickoff.</p><details><summary>Full rules &amp; examples</summary><p>'+esc(BRACKET_RULES)+'</p></details>';$('demoNotice').hidden=!demo;
+$('rules').innerHTML='<p>Pick all 11 winners, including the champion. Correct picks earn 10 / 20 / 40 / 80 points by round, up to 280.</p><p>Save draft keeps unfinished picks. Lock in my picks enters a complete bracket. You can edit and save again until the first playoff kickoff.</p><h3>Tiebreakers</h3><ol><li>Closest championship total points.</li><li>Closest winning-team score.</li><li>Most correct game picks.</li></ol><p>Include overtime. Equally close guesses tie. Still equal after all three? Players share rank. Brackets stay private until kickoff.</p><details><summary>Full rules &amp; examples</summary><p>'+esc(BRACKET_RULES)+'</p></details>';$('demoNotice').hidden=!demo;
 for(let y=season-2;y<=season+1;y++)$('season').add(new Option(y+'-'+String(y+1).slice(-2),y));$('season').value=season;
 function fixture(){
  const teams=demoSnapshot.teams;
@@ -24,7 +24,7 @@ async function api(body,counts=false){
 }
 function showAccessNotice(unlocked=false){
  $('cfpAccessTitle').textContent=unlocked?'Your picks are unlocked':'Unlock to save your picks';
- $('cfpAccessDescription').textContent=unlocked?'Your pool admin has unlocked saving for you.':'Contact your pool admin to unlock your picks.';
+ $('cfpAccessDescription').textContent=unlocked?'Saving is enabled for your entry.':'Contact your pool admin to unlock your picks.';
  $('cfpAccessHelp').textContent=unlocked?'Choose your teams, then use Save draft or Lock in my picks. All edits close at the first playoff kickoff.':'Your choices are still on this page, but haven’t been saved. Once unlocked, try saving again before the first playoff kickoff.';
  $('cfpAccessDismiss').textContent=unlocked?'Got it':'Keep picking';
  if(!$('cfpAccessNotice').open)$('cfpAccessNotice').showModal();

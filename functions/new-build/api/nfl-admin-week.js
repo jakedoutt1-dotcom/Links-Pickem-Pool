@@ -1,5 +1,5 @@
 import {submitCorrection,ensureCorrections} from '../../lib/pick-corrections.js';
-import {commissionerSession} from '../../lib/commissioner-auth.js';
+import {nflGameAdminSession as commissionerSession} from '../../lib/venue-game-admin.js';
 import {weekGames} from './compare-picks.js';
 const json=(d,s=200)=>Response.json(d,{status:s,headers:{'Cache-Control':'no-store'}});
 const norm=v=>({WAS:'WSH',JAC:'JAX',LA:'LAR'}[String(v||'').toUpperCase()]||String(v||'').toUpperCase());

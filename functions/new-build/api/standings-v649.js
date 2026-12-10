@@ -1,3 +1,4 @@
+import {includedVenuePlayers,competitionForPool} from '../../lib/venue-hubs.js';
 import {winningScores,compareWeekly,weeklyRanks} from '../../lib/weekly-tiebreak.js';
 import {feedbackCredits,creditPicks,creditNotice} from '../../lib/nfl-feedback-credit.js';
 const json=(d,s=200)=>Response.json(d,{status:s,headers:{'Cache-Control':'no-store'}});
@@ -35,21 +36,22 @@ export async function onRequestGet({request,env}){
  if(q.get('default')==='1'){while(week>1&&!games.some(g=>Number.isFinite(Date.parse(g.kickoff))&&Date.now()>=Date.parse(g.kickoff))){week--;try{games=await nflWeek(week)}catch{return json({success:false,error:'NFL schedule unavailable. Standings have not been recalculated.'},502)}}}
  const first=Math.min(...games.map(g=>Date.parse(g.kickoff)).filter(Number.isFinite));
  if(!Number.isFinite(first)||Date.now()<first)return json({success:true,week,locked:false,rows:[],finalGames:0,expectedGames:games.length,allFinal:false,finalizedWinners:[]});
- const [players,picks,ties,manual,access,winning]=await Promise.all([
+ const venueIncluded=!!await competitionForPool(db,p.id);
+ const [players,picks,ties,manual,access,winning,included]=await Promise.all([
   db.prepare('SELECT name FROM pool_players WHERE pool_id=? ORDER BY rowid').bind(p.id).all(),
   db.prepare("SELECT player_name,game_index,team FROM pool_picks WHERE pool_id=? AND sport='nfl' AND week=? ORDER BY player_name,game_index").bind(p.id,week).all(),
   db.prepare("SELECT player_name,guess FROM pool_ties WHERE pool_id=? AND sport='nfl' AND week=?").bind(p.id,week).all(),
   db.prepare("SELECT game_index,winner FROM pool_results WHERE pool_id=? AND sport='nfl' AND week=?").bind(p.id,week).all(),
   db.prepare("SELECT player_name FROM pool_payments WHERE pool_id=? AND sport='nfl' AND week=? AND paid=1").bind(p.id,week).all()
-,winningScores(db,p.id,'nfl',week)
+,winningScores(db,p.id,'nfl',week),venueIncluded?includedVenuePlayers(db,p.id):Promise.resolve([])
  ]);
- const credits=Number(week)===4?await feedbackCredits(db,p):[];
- return json({...gradeWeek(p,week,games,{players,picks,ties,manual,access,credits,winning}),courtesy:creditNotice(credits,week)});
+ const credits=!venueIncluded&&Number(week)===4?await feedbackCredits(db,p):[];
+ return json({...gradeWeek(p,week,games,{players,picks,ties,manual,access,credits,winning,included,venueIncluded}),courtesy:creditNotice(credits,week)});
 }
-export function gradeWeek(p,week,games,{players,picks,ties,manual,access,credits=[],winning=new Map()}){
+export function gradeWeek(p,week,games,{players,picks,ties,manual,access,credits=[],winning=new Map(),included=[],venueIncluded=false}){
  const roster=(players.results||[]).map(x=>String(x.name||''));
  const canonical=raw=>roster.find(x=>exactKey(x)===exactKey(raw))||roster.find(x=>nameKey(x)===nameKey(raw))||String(raw||'');
- const eligible=new Set((access.results||[]).map(x=>exactKey(canonical(x.player_name))));
+ const eligible=new Set(venueIncluded?included.map(name=>exactKey(canonical(name))):(access.results||[]).map(x=>exactKey(canonical(x.player_name))));
  const byTeam=new Map();for(const g of games)for(const team of g.teams)byTeam.set(team,g);
  // Saved indexes and ESPN ordering can differ. A team's matchup is stable within a week.
  // Resolve commissioner winners by their team too; blank result placeholders never erase finals.

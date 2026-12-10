@@ -1,3 +1,5 @@
+import {includedVenuePlayers} from '../../lib/venue-hubs.js';
+import {sessionFor} from '../../lib/college.js';
 import {seasonWinningScores} from '../../lib/weekly-tiebreak.js';
 import {feedbackCredits,creditNotice} from '../../lib/nfl-feedback-credit.js';
 import {resolvePool,nflWeek,gradeWeek} from './standings-v649.js';
@@ -13,19 +15,20 @@ export async function onRequestGet({request,env}){
  const db=env.DB;if(!db)return json({error:'Pool data is unavailable.'},503);
  try{
  const pool=await resolvePool(db,new URL(request.url).searchParams.get('pool'));if(!pool)return json({error:'Pool not found.'},404);
- const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
- const session=await db.prepare('SELECT pool_id,player_name,expires_at FROM pool_sessions WHERE token=?').bind(token).first();
+ const session=await sessionFor(request,db,pool.id);
  if(!session||String(session.pool_id)!==String(pool.id)||!Number.isFinite(Date.parse(session.expires_at))||Date.parse(session.expires_at)<=Date.now())return json({error:'Sign in to this pool to view standings.'},401);
- const [players,picks,ties,manual,access,winningByWeek]=await Promise.all([
+ const venueIncluded=session.venueIncluded===true;
+ const [players,picks,ties,manual,access,winningByWeek,included]=await Promise.all([
  db.prepare('SELECT name FROM pool_players WHERE pool_id=? ORDER BY rowid').bind(pool.id).all(),
  db.prepare("SELECT week,player_name,game_index,team FROM pool_picks WHERE pool_id=? AND sport='nfl' ORDER BY week,player_name,game_index").bind(pool.id).all(),
  db.prepare("SELECT week,player_name,guess FROM pool_ties WHERE pool_id=? AND sport='nfl'").bind(pool.id).all(),
  db.prepare("SELECT week,game_index,winner FROM pool_results WHERE pool_id=? AND sport='nfl'").bind(pool.id).all(),
  db.prepare("SELECT week,player_name FROM pool_payments WHERE pool_id=? AND sport='nfl' AND paid=1").bind(pool.id).all()
-,seasonWinningScores(db,pool.id,'nfl')
+,seasonWinningScores(db,pool.id,'nfl'),venueIncluded?includedVenuePlayers(db,pool.id):Promise.resolve([])
  ]);
- const credits=await feedbackCredits(db,pool);
- const activeWeeks=new Set((access.results||[]).map(r=>Number(r.week)));
+ const credits=venueIncluded?[]:await feedbackCredits(db,pool);
+ const includedKeys=new Set(included.map(name=>name.trim().toLowerCase()));if(venueIncluded)players.results=(players.results||[]).filter(row=>includedKeys.has(row.name.trim().toLowerCase()));
+ const activeWeeks=new Set((venueIncluded?[...(picks.results||[]),...(ties.results||[])].filter(row=>includedKeys.has(row.player_name.trim().toLowerCase())):(access.results||[])).map(r=>Number(r.week)));
  if(credits.length)activeWeeks.add(4);
  const weeks=[...new Set([...(credits.length?[{week:4}]:[]),...(picks.results||[]),...(ties.results||[])].map(r=>Number(r.week)))].filter(w=>Number.isInteger(w)&&w>=1&&w<=22&&activeWeeks.has(w)).sort((a,b)=>a-b);
  const totals=new Map((players.results||[]).map(({name})=>[name,{name,wins:0,losses:0,weekWins:0}])),gradedWeeks=[],failedWeeks=[],history=[];let cursor=0,finalGames=0;
@@ -33,7 +36,7 @@ export async function onRequestGet({request,env}){
  async function worker(){while(cursor<weeks.length){const week=weeks[cursor++];try{
  const games=(await schedule(week)).map(g=>({...g})),first=Math.min(...games.map(g=>Date.parse(g.kickoff)).filter(Number.isFinite));
  if(!Number.isFinite(first)||Date.now()<first)continue;
- const result=gradeWeek(pool,week,games,{players,picks:slice(picks,week),ties:slice(ties,week),manual:slice(manual,week),access:slice(access,week),credits,winning:winningByWeek.get(week)||new Map()});
+ const result=gradeWeek(pool,week,games,{players,picks:slice(picks,week),ties:slice(ties,week),manual:slice(manual,week),access:slice(access,week),credits,winning:winningByWeek.get(week)||new Map(),included,venueIncluded});
  if(!result.rows.length||!result.finalGames)continue;
  history.push({period:String(week).padStart(2,'0'),label:'Week '+week,complete:result.allFinal,winners:result.allFinal?result.finalizedWinners:[],rows:result.rows.map(r=>({player:r.player,wins:r.wins,losses:r.losses}))});
  gradedWeeks.push(week);finalGames+=result.finalGames;const winners=new Set(result.allFinal?result.finalizedWinners:[]);

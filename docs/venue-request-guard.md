@@ -1,0 +1,11 @@
+# Venue competition request guard
+
+Both API namespaces call `venueRequestGuard` before legacy game dispatch. Ordinary private pools keep their existing authorization and eligibility checks; the guard adds no memberships, payments, unlocks, sessions or cached roles.
+
+For an immutable venue competition pool, the guard requires the current LINKS identity and its matching pool bridge. Fixed game routes must match the competition game regardless of query text. Shared football/format/event routes derive the actual game selector. A different game is rejected, even for current venue staff. Writes require the exact same Origin and an active, unexpired venue service; saved history remains readable during service pause. Moderated/removed memberships cannot reuse a cached bridge.
+
+Legacy password login, commissioner login, ordinary invite and QR invite flows cannot join venue competition pools. Hidden invite pool IDs are resolved before dispatch. Players must join the exact competition through the hub, where its public/code entry mode is checked. Legacy payment, manual unlock, password, coadmin/player provisioning and pool-game mutation routes are rejected for these new venue pools. Squares cannot introduce a positive player entry price. Legacy weekly activation defaults cannot be set for venue competitions, and the shared weekly initializer skips mapped venue pools before applying any policy; a stale default cannot synthesize paid rows. Current venue staff authority is computed by venue auth; no private commissioner role is overwritten.
+
+Room, arcade, venue/account management and provider APIs use their own authentication. The guard returns before reading a stale pool Bearer for these routes, preserving room seat/host flows. Venue room-host entitlement is separately checked using the validated competition header by the room access layer.
+
+`node tests/venue-request-guard.mjs` uses real isolated SQLite. It covers unchanged private behavior, verified membership/bridge identity, game mismatch/query spoofing, paused read vs write and expiry, legacy code/invite/QR bypass attempts, Origin, moderation, free boards and unchanged payment/player/role/session snapshots. Independent room APIs are tested with a database that throws on any pool lookup. No production writes or external services are used.

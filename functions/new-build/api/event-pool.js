@@ -1,3 +1,4 @@
+import {sessionFor} from '../../lib/college.js';
 import {automaticGolf} from '../../lib/golf-results.js';
 import {automaticRace,readLiveRace} from '../../lib/nascar-results.js';
 import {cleanConfig,validateCard,scoreCard,rules,rankEntries} from '../../../public/new-build/event-pool-core.mjs';
@@ -7,7 +8,7 @@ export async function onRequest({request,env}){
  const db=env.DB;if(!db)return json({error:'Pool service unavailable.'},503);
  const b=request.method==='GET'?Object.fromEntries(new URL(request.url).searchParams):await request.json(),pool=Number(b.pool),game=b.game;
  if(!pool||!['golf','nascar'].includes(game))return json({error:'Choose a valid pool and game.'},400);
- const token=(request.headers.get('authorization')||'').replace(/^Bearer /,''),actor=await db.prepare('SELECT * FROM pool_sessions WHERE token=? AND expires_at>?').bind(token,new Date().toISOString()).first();
+ const actor=await sessionFor(request,db,pool);
  if(!actor||String(actor.pool_id)!==String(pool))return json({error:'Sign in to this pool.'},401);
  const enabled=await db.prepare('SELECT active FROM pool_active_games WHERE pool_id=? AND game_type=?').bind(pool,game==='golf'?'masters':game).first();if(!enabled?.active)return json({error:'This game is not active.'},403);
  const admin=actor.role==='admin';

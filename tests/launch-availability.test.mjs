@@ -23,7 +23,7 @@ test('homepage links to the catalog offering every available pool game',async()=
 });
 test('middleware returns Coming Soon for paused direct links',async()=>{const {onRequest}=await import('../functions/_middleware.js');const response=await onRequest({request:new Request('https://test/new-build/fantasy.html')});assert.equal(response.status,200);assert.match(await response.text(),/Coming Soon/)});
 
-test('Goal Line direct links are paused while its game files and other arcade games remain available',async()=>{const {onRequest}=await import('../functions/_middleware.js');for(const path of ['goal-line','goal-line.html','goal-line/','goal-line.html?demo=1']){const response=await onRequest({request:new Request('https://test/new-build/'+path)});const html=await response.text();assert.match(html,/Coming Soon/);assert(!html.includes('goal-line.mjs'));}for(const path of ['mini-golf.html','football-trivia.html','trivia-night.html','api/goal-line-score'])assert.equal(comingSoonPage(new URL('https://test/new-build/'+path)),false,path)});
+test('Goal Line direct links are paused while its game files and other arcade games remain available',async()=>{const {onRequest}=await import('../functions/_middleware.js');for(const path of ['goal-line','goal-line.html','goal-line/','goal-line.html?demo=1']){const response=await onRequest({request:new Request('https://test/new-build/'+path)});const html=await response.text();assert.match(html,/Coming Soon/);assert(!html.includes('goal-line.mjs'));}for(const path of ['football-trivia.html','trivia-night.html','api/goal-line-score'])assert.equal(comingSoonPage(new URL('https://test/new-build/'+path)),false,path)});
 
 
 test('New pool games are reachable from the locker and offered in commissioner setup',async()=>{
@@ -38,3 +38,6 @@ test('New pool games are reachable from the locker and offered in commissioner s
  const room=readFileSync(new URL('../public/new-build/control-center.html',import.meta.url),'utf8');
  assert.match(room,/href="\.\/football-trivia.html">Two-Minute Drill · Always free/);
 });
+
+
+test('Daily Shot, Putt Club and Trivia Rally pages are Coming Soon while saved-result APIs stay readable',async()=>{const {onRequest}=await import('../functions/_middleware.js');for(const game of ['daily-shot','mini-golf','trivia-rally'])for(const suffix of ['', '.html','/?room=ABCDEF1234','.html?demo=1']){const path=game+suffix;assert.equal(comingSoonPage(new URL('https://test/new-build/'+path)),true,path);const response=await onRequest({request:new Request('https://test/new-build/'+path)});assert.equal(response.status,200);assert.match(await response.text(),/Coming Soon/)}for(const path of ['api/daily-shot','api/mini-golf','api/trivia-rally','party-scoreboard.html?game=mini-golf','party-scoreboard.html?game=trivia-rally'])assert.equal(comingSoonPage(new URL('https://test/new-build/'+path)),false,'Result/history route '+path+' stays available')});

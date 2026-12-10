@@ -3,6 +3,8 @@
  const keepRoomExits=document.currentScript?.hasAttribute('data-keep-game-room-exits');
  const duplicateRoom=keepRoomExits?/\/control-center(?:\.html)?\/?$/:/\/(?:control-center|game-room)(?:\.html)?\/?$/;
  function mount(){
+  if(!document.getElementById('linksGameAvailability')){const availability=document.createElement('script');availability.id='linksGameAvailability';availability.src='/new-build/game-availability.js?v=paused3';document.head.append(availability)}
+  if(!document.getElementById('linksVenueGamePanel')){const panel=document.createElement('script');panel.type='module';panel.id='linksVenueGamePanel';panel.src='/new-build/venue-game-panel.mjs?v=1';document.head.append(panel)}
   if(!document.getElementById('linksFeedbackScript')){const script=document.createElement('script');script.id='linksFeedbackScript';script.src='/new-build/game-feedback.js';document.head.append(script)}
   if(!document.getElementById('linksTestingNoticeScript')){const script=document.createElement('script');script.id='linksTestingNoticeScript';script.src='/new-build/testing-access.js';document.head.append(script)}
   if(document.getElementById('linksSiteNavigation'))return;

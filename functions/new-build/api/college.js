@@ -1,3 +1,4 @@
+import {includedVenuePlayers} from '../../lib/venue-hubs.js';
 import {validScore,winningStatement} from '../../lib/weekly-tiebreak.js';
 import {submitCorrection} from '../../lib/pick-corrections.js';
 import {collegeContext,schedule,apCandidates,poolFor,sessionFor,storedSlate,deadline,rowsFor,playerCard,standings,settingKey,lockKey,sameName,code} from '../../lib/college.js';
@@ -10,23 +11,25 @@ export async function onRequest({request,env}){
   if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed.'},405);
   const pool=await poolFor(db,b.pool||q.get('pool'));if(!pool)throw fail('Pool not found.',404);
   const session=await sessionFor(request,db,pool.id);if(!session)throw fail('Sign in to this pool to continue.',401);
+  if(request.method==='POST'&&session.venueIncluded&&session.canWrite===false)throw fail('This venue competition is paused. Your saved picks are unchanged.',403);
   const context=await collegeContext(),week=Number(b.week||q.get('week')||context.week);if(!Number.isInteger(week)||week<1||week>17)throw fail('Choose a valid college week.');
   const live=await schedule(week,context),games=await storedSlate(db,pool.id,week,live),first=deadline(games),closed=first===null||Date.now()>=first;
-  const rows=await rowsFor(db,pool.id,week),me=playerCard(rows,games,session.player_name);
+  const rows=await rowsFor(db,pool.id,week),included=session.venueIncluded===true?await includedVenuePlayers(db,pool.id):[];
+  const cardFor=name=>{const card=playerCard(rows,games,name);return session.venueIncluded?{...card,active:included.some(player=>sameName(player,name))}:card},me=cardFor(session.player_name);
   const playerLock=await db.prepare('SELECT value FROM pool_settings WHERE pool_id=? AND key=?').bind(pool.id,lockKey(week,session.player_name)).first(),cardLocked=playerLock?.value==='1';
   if(request.method==='GET'){
-   const view=q.get('view')||'picks',response={pool,week,currentWeek:context.week,season:context.season,seasonType:context.seasonType,role:session.role,player:session.player_name,games,deadline:first,closed,active:me.active,cardLocked};
+   const view=q.get('view')||'picks',response={pool,week,currentWeek:context.week,season:context.season,seasonType:context.seasonType,role:session.role,player:session.player_name,games,deadline:first,closed,active:me.active,cardLocked,...(session.venueIncluded?{venueIncluded:true,canWrite:session.canWrite!==false}:{})};
    if(view==='admin'){
     if(session.role!=='admin')throw fail('Commissioner access required.',403);
     const roster=(await db.prepare('SELECT name FROM pool_players WHERE pool_id=? ORDER BY rowid').bind(pool.id).all()).results||[];
     let candidates=[],rankingError='';try{candidates=await apCandidates(live,week,context)}catch(e){rankingError=e.message}
-    return json({...response,candidates,rankingError,slateFrozen:rows.picks.length>0||rows.ties.length>0||(games.length>0&&closed),members:roster.map(r=>({name:r.name,active:rows.access.some(a=>sameName(a.player_name,r.name)&&Number(a.paid)===1)}))});
+    return json({...response,candidates,rankingError,slateFrozen:rows.picks.length>0||rows.ties.length>0||(games.length>0&&closed),members:roster.filter(r=>!session.venueIncluded||included.some(player=>sameName(player,r.name))).map(r=>({name:r.name,active:included.some(player=>sameName(player,r.name))||rows.access.some(a=>sameName(a.player_name,r.name)&&Number(a.paid)===1)}))});
    }
    if(view==='picks')return json({...response,picks:me.picks,tie:me.tie,winningGuess:me.winningGuess});
    if(view==='scores')return json(response);
    if(!games.length||!closed)return json({...response,players:[],rows:[],finalizedWinners:[],allFinal:false});
    // No shared pick data is read out before the selected slate's first kickoff.
-   const players=rows.access.filter(a=>Number(a.paid)===1).map(a=>playerCard(rows,games,a.player_name));
+   const eligible=session.venueIncluded?included:[...new Set(rows.access.filter(a=>Number(a.paid)===1).map(a=>a.player_name))],players=eligible.map(cardFor);
    // Result corrections are matched by team, never by a reordered feed index.
    for(const r of rows.results){const g=games.find(g=>[g.away,g.home].includes(code(r.winner)));if(g&&g.completed)g.winner=code(r.winner)}
    for(const p of players){p.picks=Object.fromEntries(Object.entries(p.picks).filter(([id])=>{const g=games.find(g=>g.eventId===id);return g&&Date.now()>=Date.parse(g.kickoff)}));if(games.some(g=>Date.now()<Date.parse(g.kickoff))){p.tie=null;p.winningGuess=null;}}
@@ -34,6 +37,7 @@ export async function onRequest({request,env}){
   }
   if(b.action==='correction'){if(session.role!=='admin')throw fail('Commissioner access required.',403);return submitCorrection(db,session,'college',week,games,{...b,action:b.kind})}
   if(b.action==='access'){
+   if(session.venueIncluded)throw fail('Venue players have included access. Manage competition moderation from the venue dashboard.',409);
    if(session.role!=='admin')throw fail('Commissioner access required.',403);
    if(typeof b.active!=='boolean')throw fail('Choose Active or Pending.');
    const player=await db.prepare('SELECT name FROM pool_players WHERE pool_id=? AND lower(name)=lower(?)').bind(pool.id,String(b.player||'')).first();if(!player)throw fail('Player not found.',404);
