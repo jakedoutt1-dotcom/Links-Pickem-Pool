@@ -3315,30 +3315,8 @@ export async function onRequest(context){
       }
       return json({ok:true});
     }
-    if(["admin/results","admin/correction","admin/finalize","admin/unfinalize"].includes(path)&&method==="POST")return json({error:"LINKS finalizes weeks automatically. Submit corrections from the game Admin page for LINKS approval."},409);
-    if(path==="admin/results"&&method==="POST"){
-      if(s.role!=="admin")return json({error:"Commissioner only."},403);
-      const stm=[DB.prepare("DELETE FROM pool_results WHERE pool_id=? AND sport=? AND week=?").bind(pid,sport,w)];
-      for(const [i,t] of Object.entries(body.results||{}))if(t)stm.push(DB.prepare("INSERT INTO pool_results(pool_id,sport,week,game_index,winner) VALUES(?,?,?,?,?)").bind(pid,sport,w,Number(i),t));
-      stm.push(DB.prepare("INSERT INTO pool_week_meta(pool_id,sport,week,actual_tie) VALUES(?,?,?,?) ON CONFLICT(pool_id,sport,week) DO UPDATE SET actual_tie=excluded.actual_tie").bind(pid,sport,w,body.actualTie==null||body.actualTie===""?null:Number(body.actualTie)));
-      await DB.batch(stm);return json({ok:true});
-    }
-    if(path==="admin/correction"&&method==="POST"){
-      if(s.role!=="admin")return json({error:"Commissioner only."},403);
-      const player=String(body.player||"").trim(),gameIndex=Number(body.gameIndex),team=String(body.team||"").trim();
-      if(!player||!Number.isInteger(gameIndex)||gameIndex<0||!team)return json({error:"Choose a player, game and corrected pick."},400);
-      const validPlayer=await DB.prepare("SELECT name FROM pool_players WHERE pool_id=? AND name=? COLLATE NOCASE").bind(pid,player).first();
-      if(!validPlayer)return json({error:"Player not found in this pool."},404);
-      const gl=await getGameList(DB,pid,sport,w),game=gl[gameIndex];
-      if(!game||![game.away,game.home].includes(team))return json({error:"That team is not valid for the selected game."},400);
-      const canonicalPlayer=validPlayer.name;
-      await DB.prepare("INSERT INTO pool_picks(pool_id,sport,player_name,week,game_index,team) VALUES(?,?,?,?,?,?) ON CONFLICT(pool_id,sport,player_name,week,game_index) DO UPDATE SET team=excluded.team")
-        .bind(pid,sport,canonicalPlayer,w,gameIndex,team).run();
-      const saved=await DB.prepare("SELECT team FROM pool_picks WHERE pool_id=? AND sport=? AND player_name=? COLLATE NOCASE AND week=? AND game_index=?").bind(pid,sport,canonicalPlayer,w,gameIndex).first();
-      const savedTeam=String(saved?.team||"");
-      if(savedTeam!==team)return json({error:"The corrected pick did not verify after saving."},500);
-      return json({ok:true,verified:true,player:canonicalPlayer,gameIndex,savedTeam,sport,week:w});
-    }
+    if(["admin/results","admin/correction"].includes(path)&&method==="POST")return json({error:"Pick corrections have been removed. Locked picks cannot be changed."},410);
+    if(["admin/finalize","admin/unfinalize"].includes(path)&&method==="POST")return json({error:"LINKS finalizes weeks automatically."},409);
     if(path==="admin/finalize"&&method==="POST"){
       if(s.role!=="admin")return json({error:"Commissioner only."},403);
       const d=await standings(DB,pid,sport,w),winner=d.rows[0]?.player||null;
@@ -3390,7 +3368,7 @@ export async function onRequest(context){
       if(!chosen.length)return json({error:"Select at least one college game."},400);
       const existingPick=await DB.prepare("SELECT 1 AS ok FROM pool_picks WHERE pool_id=? AND sport='college' AND week=? LIMIT 1").bind(pid,w).first();
       const metaLock=await DB.prepare("SELECT lock_time FROM pool_week_meta WHERE pool_id=? AND sport='college' AND week=?").bind(pid,w).first();
-      if(existingPick?.ok||Number.isFinite(Date.parse(metaLock?.lock_time||""))&&Date.parse(metaLock.lock_time)<=Date.now())return json({error:"This college slate is locked because picks already exist or the deadline has passed. Clear/correct picks before changing the games."},409);
+      if(existingPick?.ok||Number.isFinite(Date.parse(metaLock?.lock_time||""))&&Date.parse(metaLock.lock_time)<=Date.now())return json({error:"This college slate is locked because picks already exist or the deadline has passed. The selected games cannot be changed."},409);
       const mode=String(body.mode||"commissioner")==="random"?"random":"commissioner";
 
       // Clear only this pool/sport/week, then save each selected game.

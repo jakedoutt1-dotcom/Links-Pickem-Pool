@@ -1213,7 +1213,7 @@ table{max-width:100%}
 .admin-tool-pane-v185{display:block;background:linear-gradient(180deg,#171c24,#0e1218);border:1px solid #343e4c;border-radius:16px;padding:14px}
 .admin-tool-pane-v185.hide{display:none!important}
 .admin-tool-title-v185{display:flex;align-items:center;gap:11px;margin-bottom:13px}.admin-tool-title-v185>span{font-size:28px}.admin-tool-title-v185 b{font-size:18px;letter-spacing:.03em}.admin-tool-title-v185 small{display:block;color:#aeb8c7;margin-top:3px;line-height:1.4}
-.admin-tool-week-v185{margin:8px 0 14px}.admin-tool-week-v185 label,.admin-tool-field-label-v185{display:block;margin:10px 0 5px;font-weight:900;color:#cbd3df}.admin-tool-week-v185 select,#scoreCorrectionToolPane select,#pickCorrectionToolPane select{width:100%;min-height:50px;font-size:16px;border-radius:11px}
+.admin-tool-week-v185{margin:8px 0 14px}.admin-tool-week-v185 label,.admin-tool-field-label-v185{display:block;margin:10px 0 5px;font-weight:900;color:#cbd3df}.admin-tool-week-v185 select{width:100%;min-height:50px;font-size:16px;border-radius:11px}
 .admin-tool-warning-v185{line-height:1.55;margin:8px 0 12px;padding:10px 12px;border:1px solid #8a6a19;border-radius:10px;background:#241d0b;color:#ffe08a}
 .admin-tool-save-v185{width:100%!important;min-height:52px;margin-top:12px!important;font-weight:950!important}
 @media(max-width:560px){.admin-tool-pane-v185{border-radius:14px;padding:12px}.admin-tool-title-v185 b{font-size:17px}}
@@ -1463,8 +1463,6 @@ body:not(.links-game33-active-v373) #collegeSetup .college-mode-v379{display:gri
 #adminControls:not(.admin-tool-active-v185)>.commissioner-lock-card-v132:before{background-image:url("./nav-v174/picks.png")!important}
 #adminControls:not(.admin-tool-active-v185)>.commissioner-finalize-card-v196:before{background-image:url("./nav-v174/standings.png")!important}
 #adminControls:not(.admin-tool-active-v185)>.admin-tool-launch-card-v185:has(#openPlayerAccessTool):before{background-image:url("./nav-v174/access.png")!important}
-#adminControls:not(.admin-tool-active-v185)>.admin-tool-launch-card-v185:has(#openScoreCorrectionTool):before{background-image:url("./nav-v174/scores.png")!important}
-#adminControls:not(.admin-tool-active-v185)>.admin-tool-launch-card-v185:has(#openPickCorrectionTool):before{background-image:url("./nav-v174/compare.png")!important}
 </style>
 <style id="links-v520-mobile-nav-fit">
 /* v520 — mobile-only NFL nav sizing. No application logic changes. */
@@ -2652,8 +2650,6 @@ body[data-active-sport="college"] #adminControls #collegeSetup{display:block!imp
         <div id="collegeSaveStatus" class="hide" style="margin-top:9px;padding:10px;border-radius:10px;text-align:center;font-weight:950"></div>
       </div>
       <div class="card admin-tool-launch-card-v185"><h3 style="margin-top:0">👥 Player Access</h3><div class="small">Open a clean player-access screen, choose the week, check multiple players, then save everyone at once.</div><button id="openPlayerAccessTool" type="button" class="admin-tool-launch-v185">MANAGE PLAYER ACCESS</button></div>
-      <div class="card admin-tool-launch-card-v185"><h3 style="margin-top:0">🏈 Score / Result Correction</h3><div class="small">Automatic results stay in charge. Open this only when a final result needs a commissioner correction.</div><button id="openScoreCorrectionTool" type="button" class="admin-tool-launch-v185">OPEN SCORE CORRECTION</button></div>
-      <div class="card admin-tool-launch-card-v185"><h3 style="margin-top:0">✏️ Pick Correction</h3><div class="small">Choose a week and player on a separate clean screen, then correct only the pick that needs changed.</div><button id="openPickCorrectionTool" type="button" class="admin-tool-launch-v185">OPEN PICK CORRECTION</button></div>
       
       <div class="card"><h3 style="margin-top:0">Players & Invites</h3><div class="small" style="margin-bottom:9px">Players choose their own Links password. Invite a brand-new player by email. For someone already in the pool, use SEND PASSWORD SETUP beside their existing name so their picks and history stay attached to the same player.</div>
       <div class="invite-box"><b>✉️ INVITE NEW PLAYERS BY EMAIL</b><div class="small" style="margin-top:5px">Enter one email per line (or separate with commas). Each player gets a private join link.</div><textarea id="inviteEmails" placeholder="player1@example.com
@@ -2666,23 +2662,6 @@ player2@example.com"></textarea><button id="sendPlayerInvites" class="blue" type
         <div id="playerAccessToolPane" class="admin-tool-pane-v185 hide">
           <div class="admin-tool-title-v185"><span>👥</span><div><b>PLAYER ACCESS</b><small>Select the week, check everyone who is ACTIVE, then save once.</small></div></div>
           <div id="adminPayments"></div>
-        </div>
-        <div id="scoreCorrectionToolPane" class="admin-tool-pane-v185 hide">
-          <div class="admin-tool-title-v185"><span>🏈</span><div><b>SCORE / RESULT CORRECTION</b><small>Use only when the automatic final result is wrong or delayed.</small></div></div>
-          <div class="admin-tool-week-v185"><label for="scoreCorrectionWeekSelect">WEEK</label><select id="scoreCorrectionWeekSelect"></select></div>
-          <div class="small admin-tool-warning-v185"><b>⚠️ Automatic results are preferred.</b> A saved correction changes the winner used by standings for this week.</div>
-          <div id="adminResults"></div>
-          <label class="small">Actual final-game combined score <span style="opacity:.75">(change only if needed)</span></label>
-          <input id="actualTie" type="number" min="0" style="width:100%;margin-top:4px">
-          <button id="saveResults" class="green admin-tool-save-v185" type="button">SAVE RESULT CORRECTION</button>
-        </div>
-        <div id="pickCorrectionToolPane" class="admin-tool-pane-v185 hide">
-          <div class="admin-tool-title-v185"><span>✏️</span><div><b>PICK CORRECTION</b><small>Select the week and player, then correct the game pick.</small></div></div>
-          <div class="admin-tool-week-v185"><label for="pickCorrectionWeekSelect">WEEK</label><select id="pickCorrectionWeekSelect"></select></div>
-          <label class="small admin-tool-field-label-v185">PLAYER</label><select id="corrPlayer" style="width:100%"></select>
-          <label class="small admin-tool-field-label-v185">GAME</label><select id="corrGame" style="width:100%"></select>
-          <label class="small admin-tool-field-label-v185">CORRECT PICK</label><select id="corrTeam" style="width:100%"></select>
-          <button id="applyCorrection" class="green admin-tool-save-v185" type="button">SAVE PICK CORRECTION</button><div id="pickCorrectionSaveStatus" class="save-proof-v189" aria-live="polite"><span class="save-proof-dot-v189"></span><span>Choose a player and game</span></div>
         </div>
       </div>
     </div>
@@ -4100,7 +4079,7 @@ function openAdminToolV185(name){
   const root=$("#adminControls"),screen=$("#adminToolScreen");if(!root||!screen)return;
   root.classList.add("admin-tool-active-v185");screen.classList.remove("hide");
   $$(".admin-tool-pane-v185").forEach(x=>x.classList.add("hide"));
-  const map={access:"#playerAccessToolPane",score:"#scoreCorrectionToolPane",pick:"#pickCorrectionToolPane"};
+  const map={access:"#playerAccessToolPane"};
   const pane=$(map[activeAdminToolV185]||"");if(pane)pane.classList.remove("hide");
 }
 function closeAdminToolV185(){activeAdminToolV185="";const root=$("#adminControls"),screen=$("#adminToolScreen");if(root)root.classList.remove("admin-tool-active-v185");if(screen)screen.classList.add("hide")}
@@ -4117,9 +4096,6 @@ async function renderAdmin(){
   const settingsCardV368=$("#commissionerSettingsCardV368");
   if(settingsCardV368&&!settingsCardV368.dataset.boundV368){settingsCardV368.dataset.boundV368="1";settingsCardV368.addEventListener("click",e=>{if(e.target.closest("input,select,textarea,button,label"))return;settingsCardV368.classList.toggle("admin-open-v368")})}
   const d=await api(qForWeek("/api/admin",aw)),g=d.games||[];
-  const scoreWeekSel=$("#scoreCorrectionWeekSelect"),pickWeekSel=$("#pickCorrectionWeekSelect");
-  if(scoreWeekSel){scoreWeekSel.innerHTML=weekOptionMarkup(aw);scoreWeekSel.onchange=()=>changeAdminWeekInPlace(scoreWeekSel.value)}
-  if(pickWeekSel){pickWeekSel.innerHTML=weekOptionMarkup(aw);pickWeekSel.onchange=()=>changeAdminWeekInPlace(pickWeekSel.value)}
   $("#commissionerEmailInput").value=d.commissionerEmail||"";
   if(Array.isArray(d.poolGames))savePoolGames(d.poolGames,d.gameType||sport);
   const ag=$("#adminAssignedGame");if(ag)ag.textContent=normalizePoolGames(poolGames,d.gameType||sport).map(poolGameLabel).join(" • ");
@@ -4187,8 +4163,6 @@ async function renderAdmin(){
     };
     drawAccess();
   }
-  $("#adminResults").innerHTML=g.map((x,i)=>`<div class="result-row"><b>G${i+1}: ${teamName(x.away,x)} @ ${teamName(x.home,x)}</b><select data-result="${i}"><option value="">—</option><option value="${x.away}" ${d.results?.[i]===x.away?"selected":""}>${teamName(x.away,x)}</option><option value="${x.home}" ${d.results?.[i]===x.home?"selected":""}>${teamName(x.home,x)}</option></select><span></span></div>`).join("");
-  $("#actualTie").value=d.meta?.actual_tie??"";
   const finalizedWinner=String(d.meta?.finalized_winner||"").trim();
   const payoutPaid=Number(d.meta?.payout_paid||0)===1;
   const status=$("#winnerPayoutStatus");
@@ -4200,10 +4174,6 @@ async function renderAdmin(){
   const adminFinalizeStatus=$("#adminFinalizeStatusV196");if(adminFinalizeStatus)adminFinalizeStatus.innerHTML=finalizedWinner?`<b>${weekOptionLabel(aw)} winner:</b> 🏆 ${escapeHtml(finalizedWinner)}<br><span style="opacity:.78">This week is finalized.</span>`:`<b>${weekOptionLabel(aw)}:</b> Not finalized yet.<br><span style="opacity:.78">After the games are final, tap the button below.</span>`;
   const adminFinalizeAction=$("#adminFinalizeWinnerV196");if(adminFinalizeAction)adminFinalizeAction.textContent=finalizedWinner?"RECALCULATE / RE-FINALIZE WINNER":"🏆 FINALIZE WEEKLY WINNER";
   const adminUndoFinalize=$("#adminUndoFinalizeV196");if(adminUndoFinalize)adminUndoFinalize.classList.toggle("hide",!finalizedWinner);
-  window.adminCorrectionPicksV189=d.correctionPicks||{};
-  $("#corrPlayer").innerHTML=(d.players||[]).map(p=>`<option>${p}</option>`).join("");
-  $("#corrGame").innerHTML=g.map((x,i)=>`<option value="${i}">G${i+1}: ${teamName(x.away,x)} @ ${teamName(x.home,x)}</option>`).join("");
-  updateCorr(g);
   const setupMap=d.playerSetupStatus||{};
   const setupBadge=p=>{const x=setupMap[p];if(!x)return `<span class="player-status-chip" data-player-setup-status="${p}" style="display:none"></span>`;if(x.status==="USED")return `<span class="player-status-chip player-status-set" data-player-setup-status="${p}" title="${x.email||""}">🔐 PASSWORD SET</span>`;if(x.emailSent)return `<span class="player-status-chip player-status-sent" data-player-setup-status="${p}" title="${x.email||""}">✅ EMAIL SENT</span>`;return `<span class="player-status-chip player-status-warn" data-player-setup-status="${p}" title="${x.email||""}">⚠️ EMAIL NOT SENT</span>`};
   $("#playerAdmin").innerHTML=(d.players||[]).map(p=>{const x=setupMap[p]||{},c=(d.playerContacts||{})[p]||{};const setupText=x.status==="USED"?"SEND NEW PASSWORD SETUP":(x.emailSent?"RESEND PASSWORD SETUP":"SEND PASSWORD SETUP");const isMeCommissioner=isCommissioner&&String(p).toLowerCase()===String(currentUser||"").toLowerCase();const transfer=isCommissioner&&!isMeCommissioner?`<button class="commissioner-transfer-btn" data-player-transfer="${p}">MAKE COMMISH</button>`:(isMeCommissioner?`<span class="commissioner-crown-chip">👑 COMMISSIONER</span>`:"");return `<div class="player-row"><div class="player-edit-field"><label class="player-field-label">PLAYER NAME</label><input data-player-name="${p}" value="${p}"></div><div class="player-edit-field"><label class="player-field-label">PLAYER EMAIL</label><input data-player-email="${p}" type="email" value="${c.email||x.email||""}" placeholder="player@example.com"></div><div class="player-actions"><button data-player-save="${p}">SAVE NAME</button><button data-player-contact-save="${p}">SAVE EMAIL</button><button class="blue" data-player-setup="${p}">${setupText}</button><button class="red" data-player-del="${p}" ${isMeCommissioner?'disabled title="Transfer commissioner duties before deleting this player"':''}>DELETE</button>${transfer}${setupBadge(p)}</div></div>`}).join("");
@@ -4214,8 +4184,6 @@ async function renderAdmin(){
   $$('[data-player-transfer]').forEach(b=>b.onclick=async()=>{const target=b.dataset.playerTransfer;const warning=`WARNING: You are giving commissioner control of this pool to ${target}.\n\nYou will immediately lose ADMIN access. ${target} will become the commissioner and can manage games, players, access status and settings.\n\nYour player account, picks and standings will stay in the pool.\n\nContinue?`;if(!confirm(warning))return;b.disabled=true;try{const d=await api("/api/admin/transfer-commissioner",{method:"POST",body:JSON.stringify({playerName:target,confirm:true})});isCommissioner=false;role="player";sessionStorage.setItem("poolRole","player");sessionStorage.setItem("poolIsCommissioner","0");msg(`👑 Commissioner duties transferred to ${target}. Your player account and picks are unchanged.`,true);await enterPoolGames(d.games||poolGames,d.gameType||sport)}catch(e){msg(e.message||"Could not transfer commissioner duties.")}finally{b.disabled=false}});
   // v185 tool launchers are rebound after each admin render.
   const openAccess=$("#openPlayerAccessTool");if(openAccess)openAccess.onclick=()=>openAdminToolV185("access");
-  const openScore=$("#openScoreCorrectionTool");if(openScore)openScore.onclick=()=>openAdminToolV185("score");
-  const openPick=$("#openPickCorrectionTool");if(openPick)openPick.onclick=()=>openAdminToolV185("pick");
   const backTool=$("#adminToolBack");if(backTool)backTool.onclick=()=>closeAdminToolV185();
   if(activeAdminToolV185)openAdminToolV185(activeAdminToolV185);
   setupAdminSectionCardsV186();
@@ -4249,13 +4217,6 @@ function closeAdminSectionV186(){const root=$("#adminControls");if(activeAdminSe
 
 function setSaveProofV189(id,text,ok=false){
   const el=$("#"+id);if(!el)return;el.classList.toggle("saved",!!ok);el.classList.toggle("error",ok===false&&/failed|not saved|could not/i.test(String(text||"")));const t=el.querySelector("span:last-child");if(t)t.textContent=text||"";
-}
-function updateCorr(games=gamesNow()){
-  const i=Number($("#corrGame").value||0),g=games[i];if(!g){$("#corrTeam").innerHTML="";return}
-  const player=$("#corrPlayer")?.value||"";const saved=window.adminCorrectionPicksV189?.[player]?.[i];
-  $("#corrTeam").innerHTML=`<option value="${g.away}">${teamName(g.away,g)}</option><option value="${g.home}">${teamName(g.home,g)}</option>`;
-  if(saved&&[g.away,g.home].includes(saved))$("#corrTeam").value=saved;
-  setSaveProofV189("pickCorrectionSaveStatus",saved?`Current saved pick: ${teamName(saved,g)}`:"No saved pick for this game",!!saved);
 }
 async function renderRules(){
   const badge=$("#rulesSportBadge"),title=$("#rulesTitle"),standard=$("#rulesStandard");
@@ -4724,24 +4685,6 @@ $("#saveLockSettings").onclick=async()=>{
     msg(`✅ ${savedText}`,true);
     setTimeout(()=>{if(btn.isConnected){btn.disabled=false;btn.textContent=oldText}},1200);
   }catch(e){btn.disabled=false;btn.textContent=oldText;setSaveProofV189("lockSaveStatus",`Not saved — ${e.message||"save failed"}`,false);msg(e.message||"Could not save the pick-lock deadline.")}
-};
-$("#saveResults").onclick=async()=>{
-  if(!confirm("Manual result override\n\nLINKS normally gets results automatically. Only continue if an automatic result is wrong or delayed. Save these manual results for this week?"))return;
-  let results={};$$("[data-result]").forEach(s=>{if(s.value)results[s.dataset.result]=s.value});
-  await api(aq("/api/admin/results"),{method:"POST",body:JSON.stringify({sport,week:adminWeek,results,actualTie:$("#actualTie").value===""?null:Number($("#actualTie").value)})});
-  await keepScroll(()=>renderAdmin());msg("✅ Manual result overrides saved.",true)
-};
-$("#corrGame").onchange=()=>updateCorr();$("#corrPlayer").onchange=()=>updateCorr();
-$("#applyCorrection").onclick=async()=>{
-  const player=$("#corrPlayer").value,gameIndex=Number($("#corrGame").value),team=$("#corrTeam").value,btn=$("#applyCorrection");
-  const old=btn.textContent;btn.disabled=true;btn.textContent="SAVING…";setSaveProofV189("pickCorrectionSaveStatus","Saving…",false);
-  try{
-    const d=await api(aq("/api/admin/correction"),{method:"POST",body:JSON.stringify({sport,week:adminWeek,player,gameIndex,team})});
-    if(!d?.verified||d.savedTeam!==team)throw new Error("The saved pick could not be verified.");
-    window.adminCorrectionPicksV189=window.adminCorrectionPicksV189||{};window.adminCorrectionPicksV189[player]=window.adminCorrectionPicksV189[player]||{};window.adminCorrectionPicksV189[player][gameIndex]=d.savedTeam;
-    updateCorr();setSaveProofV189("pickCorrectionSaveStatus",`Saved — ${player}: ${teamName(d.savedTeam,gamesNow()[gameIndex])}`,true);btn.textContent="✓ PICK SAVED";msg("✅ Pick correction saved and verified.",true);
-    setTimeout(()=>{if(btn.isConnected){btn.disabled=false;btn.textContent=old}},1200);
-  }catch(e){btn.disabled=false;btn.textContent=old;setSaveProofV189("pickCorrectionSaveStatus",`Not saved — ${e.message||"save failed"}`,false);msg(e.message||"Could not save pick correction.")}
 };
 const adminFinalizeWinnerV196=$("#adminFinalizeWinnerV196");if(adminFinalizeWinnerV196)adminFinalizeWinnerV196.onclick=async()=>{
   const fw=Number($("#adminFinalizeWeekSelect")?.value||adminWeek||1);adminWeek=fw;
@@ -5805,8 +5748,6 @@ document.addEventListener("DOMContentLoaded",()=>{
 #adminControls:not(.admin-tool-active-v185)>.commissioner-lock-card-v132:before{background-image:url("./nav-v174/picks.png")}
 #adminControls:not(.admin-tool-active-v185)>.commissioner-finalize-card-v196:before{background-image:url("./nav-v174/standings.png")}
 #adminControls:not(.admin-tool-active-v185)>.admin-tool-launch-card-v185:has(#openPlayerAccessTool):before{background-image:url("./nav-v174/access.png")}
-#adminControls:not(.admin-tool-active-v185)>.admin-tool-launch-card-v185:has(#openScoreCorrectionTool):before{background-image:url("./nav-v174/scores.png")}
-#adminControls:not(.admin-tool-active-v185)>.admin-tool-launch-card-v185:has(#openPickCorrectionTool):before{background-image:url("./nav-v174/compare.png")}
 #adminControls:not(.admin-tool-active-v185)>.card{box-shadow:0 7px 18px rgba(0,0,0,.24)}
 #adminControls:not(.admin-tool-active-v185)>.card:hover{border-color:#53697b}
 @media(max-width:620px){

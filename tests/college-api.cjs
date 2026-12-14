@@ -24,6 +24,7 @@ const assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite')
  try{
   assert.equal((await call('')).status,401);assert.equal((await call('other')).status,401);
   assert.equal((await call('alice',null,'week=5&view=admin')).status,403);
+  for(const kind of ['pick','tie','result'])assert.equal((await call('admin',{action:'correction',kind,player:'Alice',eventId:'g1',team:'B',guess:42,reason:'Old page request'})).status,410);
   let d=await call('admin',null,'week=5&view=admin');assert.equal(d.data.candidates.length,2,'Only AP teams qualify');
   assert.equal((await call('alice',{action:'slate',eventIds:['g1']})).status,403);
   assert.equal((await call('admin',{action:'slate',eventIds:['g3']})).status,400);
@@ -46,6 +47,8 @@ const assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite')
   assert.deepEqual((await call('admin',null,'week=5&view=compare')).data.players,[],'Commissioner cannot reveal early');
   assert.equal((await call('alice',null,'week=6&view=picks')).data.active,false,'Activation is week-specific');
   now=Date.parse(kickoff);
+  assert.equal((await call('admin',{action:'correction',kind:'pick',player:'Alice',eventId:'g1',team:'A'})).status,410);
+
   assert.equal((await call('alice',{action:'pick',eventId:'g1',team:'A'})).status,403);
   assert.equal((await call('alice',{action:'pick',eventId:'g2',team:'C'})).status,200,'Later game stays editable');
   assert.equal((await call('alice',{action:'tie',guess:37,winningGuess:20})).status,200);

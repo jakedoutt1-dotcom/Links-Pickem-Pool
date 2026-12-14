@@ -1,6 +1,5 @@
 import {includedVenuePlayers} from '../../lib/venue-hubs.js';
 import {validScore,winningStatement} from '../../lib/weekly-tiebreak.js';
-import {submitCorrection} from '../../lib/pick-corrections.js';
 import {collegeContext,schedule,apCandidates,poolFor,sessionFor,storedSlate,deadline,rowsFor,playerCard,standings,settingKey,lockKey,sameName,code} from '../../lib/college.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
@@ -9,6 +8,7 @@ export async function onRequest({request,env}){
  try{
   const q=new URL(request.url).searchParams;let b={};if(request.method==='POST')try{b=await request.json()}catch{throw fail('Invalid request.')}
   if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed.'},405);
+  if(request.method==='POST'&&b.action==='correction')throw fail('Pick corrections have been removed. Players can edit only their own picks before the deadline.',410);
   const pool=await poolFor(db,b.pool||q.get('pool'));if(!pool)throw fail('Pool not found.',404);
   const session=await sessionFor(request,db,pool.id);if(!session)throw fail('Sign in to this pool to continue.',401);
   if(request.method==='POST'&&session.venueIncluded&&session.canWrite===false)throw fail('This venue competition is paused. Your saved picks are unchanged.',403);
@@ -35,7 +35,6 @@ export async function onRequest({request,env}){
    for(const p of players){p.picks=Object.fromEntries(Object.entries(p.picks).filter(([id])=>{const g=games.find(g=>g.eventId===id);return g&&Date.now()>=Date.parse(g.kickoff)}));if(games.some(g=>Date.now()<Date.parse(g.kickoff))){p.tie=null;p.winningGuess=null;}}
    return json({...response,players:players.filter(p=>Object.keys(p.picks).length||p.tie!=null),...standings(players,games)});
   }
-  if(b.action==='correction'){if(session.role!=='admin')throw fail('Commissioner access required.',403);return submitCorrection(db,session,'college',week,games,{...b,action:b.kind})}
   if(b.action==='access'){
    if(session.venueIncluded)throw fail('Venue players have included access. Manage competition moderation from the venue dashboard.',409);
    if(session.role!=='admin')throw fail('Commissioner access required.',403);

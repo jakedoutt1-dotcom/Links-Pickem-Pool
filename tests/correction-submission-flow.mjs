@@ -1,19 +1,29 @@
 import assert from 'node:assert/strict';
 import {fixture} from './helpers/pool-format-fixture.mjs';
 import {onRequest as commissioner} from '../functions/new-build/api/nfl-admin-week.js';
-import {onRequest as owner} from '../functions/new-build/api/correction-review.js';
-import {ensureOwner,ownerHash} from '../functions/lib/owner-auth.js';
-const {db}=fixture(),original=fetch;
+import {onRequest as college} from '../functions/new-build/api/college.js';
+import {nflPickGuard} from '../functions/lib/nfl-pick-guard.js';
+const {db,runtime}=fixture(),originalFetch=fetch,originalNow=Date.now;
 try{
- await ensureOwner(db);db.raw.prepare('INSERT INTO links_owner_password VALUES(1,?,?)').run('salt',await ownerHash('owner-password','salt'));db.raw.exec("INSERT INTO links_admin_sessions VALUES('owner','2099-01-01');INSERT INTO pool_picks VALUES(1,'nfl','Alice',4,0,'BUF')");
- global.fetch=async()=>Response.json({events:[{id:'g1',date:'2020-01-01',status:{type:{completed:true}},competitions:[{competitors:[{homeAway:'home',team:{abbreviation:'BUF'}},{homeAway:'away',team:{abbreviation:'MIA'}}]}]}]});
- const post=token=>new Request('https://test/new-build/api/nfl-admin-week',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({week:4,action:'pick',player:'Alice',eventId:'g1',team:'MIA',reason:'Player requested a correction'})});
- assert.equal((await commissioner({request:post('alice'),env:{DB:db}})).status,403);
- const response=await commissioner({request:post('admin'),env:{DB:db}}),receipt=await response.json();assert.equal(response.status,200);assert.ok(receipt.ok&&receipt.pending&&receipt.id);
- assert.equal(db.raw.prepare("SELECT team FROM pool_picks WHERE player_name='Alice'").get().team,'BUF');
- const history=async token=>(await commissioner({request:new Request('https://test/new-build/api/nfl-admin-week?action=corrections&week=4',{headers:{Authorization:'Bearer '+token}}),env:{DB:db}})).json();
- assert.equal((await history('admin')).requests[0].id,receipt.id);assert.equal((await history('outsider')).requests.length,0);
- const queue=await owner({request:new Request('https://test/new-build/api/correction-review',{headers:{Authorization:'Bearer owner'}}),env:{DB:db}});assert.equal((await queue.json()).requests[0].id,receipt.id);
- const approval=await owner({request:new Request('https://test/new-build/api/correction-review',{method:'POST',headers:{Authorization:'Bearer owner'},body:JSON.stringify({id:receipt.id,decision:'approve',password:'owner-password'})}),env:{DB:db}});assert.equal(approval.status,200);assert.equal(db.raw.prepare("SELECT team FROM pool_picks WHERE player_name='Alice'").get().team,'MIA');assert.equal((await history('admin')).requests[0].status,'approved');
- console.log('PASS real commissioner endpoint → saved receipt → pool-scoped history → LINKS owner queue → approved pick');
-}finally{global.fetch=original;db.raw.close()}
+ db.raw.exec("INSERT INTO pool_picks VALUES(1,'nfl','Alice',4,0,'BUF');INSERT INTO pool_picks VALUES(1,'college','Alice',4,0,'TEX')");
+ const snapshot=()=>JSON.stringify(db.raw.prepare('SELECT * FROM pool_picks ORDER BY sport').all());const before=snapshot();
+ global.fetch=async()=>{throw Error('Retired corrections must not fetch schedules')};
+ for(const now of [Date.parse('2026-01-01'),Date.parse('2026-12-30')]){Date.now=()=>now;
+  for(const token of ['alice','admin','outsider','owner'])for(const kind of ['pick','tie','result']){
+   const body={pool:1,week:4,action:kind,kind,player:'Alice',eventId:'g1',team:'MIA',guess:47,reason:'Cached admin request'};
+   const request=(url,b)=>new Request('https://test'+url,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(b)});
+   assert.equal((await commissioner({request:request('/new-build/api/nfl-admin-week',body),env:{DB:db}})).status,410);
+   assert.equal((await college({request:request('/new-build/api/college',{...body,action:'correction'}),env:{DB:db}})).status,410);
+  }
+ }
+ const req=new Request('https://test',{headers:{Authorization:'Bearer admin'}});
+ assert.equal((await nflPickGuard(req,db,1,'Alice',4,{eventId:'g1',selection:'MIA'})).response.status,403,'Admin cannot edit another player');
+ assert.equal((await nflPickGuard(req,db,1,'Owner',4,{commissionerCorrection:true})).response.status,410);
+ runtime.session=db.raw.prepare("SELECT * FROM pool_sessions WHERE token='admin'").get();
+ for(const path of ['admin/correction','admin/results']){
+  const request=new Request('https://test/api/'+path+'?sport=nfl&week=4',{method:'POST',headers:{Authorization:'Bearer admin'},body:JSON.stringify({player:'Alice',gameIndex:0,team:'MIA'})});
+  const response=await runtime.handler({request,env:{DB:db}});assert.equal(response.status,410,await response.text());
+ }
+ assert.equal(snapshot(),before);
+ console.log('PASS NFL/college correction submissions and legacy routes reject before/after kickoff without changing saved picks');
+}finally{global.fetch=originalFetch;Date.now=originalNow;db.raw.close()}
